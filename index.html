@@ -7,6 +7,10 @@
 <meta name="description" content="Fran Adillon: physics and piano.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎹%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/style.css">
+<style>
+  .grid3{ display:grid; gap:.8rem; grid-template-columns:1fr; }
+  @media (min-width:36rem){ .grid3{ grid-template-columns:repeat(3,1fr); } }
+</style>
 <script src="assets/lang.js"></script>
 </head>
 <body>
@@ -30,7 +34,7 @@
     <span data-l="es">Física y piano.</span>
   </p>
 
-  <div class="grid2">
+  <div class="grid3">
     <a class="card door" href="piano/">
       <h3>🎹
         <span data-l="en">Piano for charity</span>
@@ -53,6 +57,18 @@
         <span data-l="en">Research and CV.</span>
         <span data-l="de">Forschung und Lebenslauf.</span>
         <span data-l="es">Investigación y CV.</span>
+      </p>
+    </a>
+    <a class="card door" href="projects/">
+      <h3>🛠️
+        <span data-l="en">Projects</span>
+        <span data-l="de">Projekte</span>
+        <span data-l="es">Proyectos</span>
+      </h3>
+      <p>
+        <span data-l="en">Small tools I build.</span>
+        <span data-l="de">Kleine Werkzeuge, die ich baue.</span>
+        <span data-l="es">Pequeñas herramientas que hago.</span>
       </p>
     </a>
   </div>
