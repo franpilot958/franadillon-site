@@ -1,7 +1,7 @@
 // Service worker: guarda la app en el móvil para que abra sin conexión.
-// Versión 69dc5a3118 (cambia en cada build, así el móvil coge la versión nueva).
-const CACHE = 'reparto-69dc5a3118';
-const FILES = ['./', 'index.html', 'core.js', 'app.js', 'lleida.json', 'manifest.webmanifest',
+// Versión 839bfebe62 (cambia en cada build, así el móvil coge la versión nueva).
+const CACHE = 'reparto-839bfebe62';
+const FILES = ['./', 'index.html', 'core.js', 'app.js', 'lleida.json', 'manifest.webmanifest', 'fonts/inter-latin.woff2',
   'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)

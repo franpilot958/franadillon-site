@@ -95,6 +95,8 @@ const TYPE_LABEL = {
   acces: 'Accés', pont: 'Pont',
 };
 
+// Palabras que, dichas solas, son sólo el tipo de vía ("calle 25" no dice qué calle).
+const ONLY_TYPE = new Set('calle carrer c cl avenida avinguda av avda plaza placa pl pza paseo passeig pasaje passatge camino cami'.split(' '));
 const STOP = new Set('de del dels d la el les els l i y a al en na sa lo los las s n'.split(' '));
 
 // Palabras castellanas (y variantes) -> forma catalana de los nombres de Lleida.
@@ -457,8 +459,6 @@ Model.prototype.splitText = function (text) {
   return out.map(toks => {
     // sobra delante: pisos dictados de la anterior, o un nombre de persona antes del tipo de vía
     while (toks.length && FLOOR.has(toks[0]) && !typeOf(toks[0])) toks = toks.slice(1);
-    const ti = toks.findIndex(t => typeOf(t));
-    if (ti > 0 && !toks.slice(0, ti).some(t => /^\d/.test(t))) toks = toks.slice(ti);
     return toks;
   }).filter(t => t.length);
 };
@@ -468,16 +468,30 @@ Model.prototype.resolveTokens = function (toks) {
   const splits = [];
   for (let i = 1; i < toks.length; i++) if (/^\d/.test(toks[i])) splits.push(i);
   const cand = [];
+  // Lecturas posibles de las palabras de la calle. Un nombre puede contener una palabra de tipo de vía
+  // ("Alcalde Costa", "Rosa Parks", "Ronda de Sant Martí"), y delante puede ir el nombre de una persona.
+  const readings = st => {
+    const out = [];
+    const add = (type, rest) => { const q = analyzeTokens(type, rest); if (q.toks.length) out.push(q); };
+    add('', st);                                               // todo es nombre
+    if (st.length > 1 && typeOf(st[0])) add(typeOf(st[0]), st.slice(1));
+    const ti = st.findIndex((t, i) => i > 0 && TYPES[t]);      // "Juan Pérez calle Mayor"
+    if (ti > 0 && ti < st.length - 1) add(TYPES[st[ti]], st.slice(ti + 1));
+    return out;
+  };
   const tryStreet = (streetToks, num, suf, rest) => {
-    let type = '', st = streetToks;
-    if (typeOf(st[0])) {
-      if (st.length === 1) return;                 // sólo "calle": falta el nombre
-      type = typeOf(st[0]); st = st.slice(1);
-    }
-    const q = analyzeTokens(type, st);
-    if (!q.toks.length) return;
-    const found = this.searchStreets(q, num, 6);
-    cand.push({ q, num, suf, rest, found, top: found.length ? found[0].score : 0, streetToks });
+    if (streetToks.length === 1 && ONLY_TYPE.has(streetToks[0])) return;   // sólo "calle": falta el nombre
+    const best = new Map();
+    let bestQ = null, bestTop = -1;
+    readings(streetToks).forEach(q => {
+      const found = this.searchStreets(q, num, 8);
+      found.forEach(f => { const b = best.get(f.street); if (!b || f.score > b.score) best.set(f.street, f); });
+      const top = found.length ? found[0].score : 0;
+      if (top > bestTop) { bestTop = top; bestQ = q; }
+    });
+    if (!bestQ) return;
+    const found = [...best.values()].sort((a, b) => b.score - a.score).slice(0, 6);
+    cand.push({ q: bestQ, num, suf, rest, found, top: found.length ? found[0].score : 0, streetToks });
   };
   splits.forEach(i => {
     const m = /^(\d+)([a-z]?)$/.exec(toks[i]);
@@ -511,8 +525,14 @@ Model.prototype._decide = function (c) {
   }
   const b = f[0].score, s2 = f.length > 1 ? f[1].score : 0;
   const clear = (b >= 0.9 && b - s2 >= 0.06) || (b >= 0.75 && b - s2 >= 0.15) || (b >= 0.97 && b - s2 >= 0.03) ||
-    (b >= 0.7 && s2 < 0.5);
+    (b >= 0.8 && b - s2 >= 0.1) || (b >= 0.7 && s2 < 0.5);
   if (clear) return Object.assign(base, { status: 'ok', street: f[0].street, score: b });
+  // Calles con el mismo nombre ("Carrer" y "Plaça de Sant Joan"): si el número sólo existe en una, es esa.
+  if (c.num != null && b >= 0.85) {
+    const close = f.filter(x => x.score >= b - 0.1);
+    const withNum = close.filter(x => x.street.addrs.some(a => a.n === c.num));
+    if (withNum.length === 1) return Object.assign(base, { status: 'ok', street: withNum[0].street, score: withNum[0].score });
+  }
   return Object.assign(base, {
     status: 'ambiguous',
     choices: f.filter(x => x.score >= Math.max(0.5, b - 0.2)).slice(0, 5).map(x => x.street),

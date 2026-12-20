@@ -1,18 +1,24 @@
-/* app.js: pantalla de Ruta de reparto (mapa, lista, dictado). La lógica está en core.js (Core). */
+/* app.js: pantallas de «Ruta de reparto». Dos pasos:
+   1. Direcciones: se dicen, escriben o pegan. Con «Lista terminada» se abre una ventana que las lista
+      todas para revisar si falta alguna (y añadirla allí mismo); desde ella, «Hacer la ruta».
+   2. Ruta: mapa con el recorrido, la siguiente entrega y un botón de Google Maps en cada dirección.
+   La lógica de calles y del recorrido está en core.js (Core). */
 (function () {
 'use strict';
 const $ = s => document.querySelector(s);
 const STORE = 'ruta-reparto-lleida-v1';
 const SPEED_KMH = 4.5;
-const EXAMPLE = ['calle Mayor 31', 'avenida Blondel 52', 'rambla Fernando 18', 'calle San Martín 40',
-  'plaza San Juan 5', 'calle Caballeros 20', 'avenida Cataluña 7', 'avenida Prat de la Riba 30'];
+const EXAMPLE = ['Mayor 31', 'Blondel 52', 'rambla Fernando 18', 'San Martín 40',
+  'plaza San Juan 5', 'Caballeros 20', 'Cataluña 7', 'Prat de la Riba 30'];
+const FONT = '"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 let M = null;                 // callejero y red peatonal (Core.Model)
-let stops = [];               // direcciones de la lista
+let stops = [];               // direcciones, en el orden en que se dijeron
 let sequence = [];            // direcciones situadas, en orden de reparto
-let example = false;          // la lista actual es el ejemplo
 let nextId = 1;
 let selectedId = null;
+let freshId = null;           // la última añadida: se resalta un momento
+let view = 'list';            // 'list' = paso 1 (direcciones), 'route' = paso 2 (ruta)
 const distCache = new Map();  // id -> Map(id -> metros a pie)
 const legCache = new Map();   // 'a>b' -> [x, y, ...] camino para dibujar
 let legJob = 0;
@@ -33,17 +39,16 @@ function el(tag, attrs, ...kids) {
   return e;
 }
 const svgNS = 'http://www.w3.org/2000/svg';
-function icon(name) {
-  const paths = {
-    check: 'M5 12.5l4.5 4.5L19 7.5',
-    more: 'M5 12h.01M12 12h.01M19 12h.01',
-  };
+const ICONS = {
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  more: '<circle cx="12" cy="5.5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="18.5" r="1.8" fill="currentColor"/>',
+  nav: '<path d="M12 2.8l7 17.4-7-4-7 4z" fill="currentColor"/>',
+};
+function icon(name, cls) {
   const s = document.createElementNS(svgNS, 'svg');
-  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'ico');
-  const p = document.createElementNS(svgNS, 'path');
-  p.setAttribute('d', paths[name]); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor');
-  p.setAttribute('stroke-width', name === 'more' ? '3.2' : '2.8'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
-  s.appendChild(p);
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+  s.setAttribute('class', 'ico' + (cls ? ' ' + cls : ''));
+  s.innerHTML = ICONS[name];
   return s;
 }
 const fmtKm = m => (m / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1, minimumFractionDigits: m < 10000 ? 1 : 0 });
@@ -51,22 +56,24 @@ const fmtMin = m => {
   const min = Math.round(m / 1000 / SPEED_KMH * 60);
   return min < 60 ? min + ' min' : Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') + ' min';
 };
-function label(s) {
-  if (!s.street) return s.raw;
-  return s.street.name + (s.num != null ? ', ' + s.num + (s.suf || '') : '');
-}
+const numTxt = s => (s.num != null ? ', ' + s.num + (s.suf || '') : '');
+function label(s) { return s.street ? s.street.name + numTxt(s) : s.raw; }
 function approxText(s) {
   if (s.approx === 1) return 'número aproximado';
   if (s.approx === 2) return 'número aproximado (fuera de los que hay en el mapa)';
   if (s.approx === 3) return s.num == null ? 'sin número: mitad de la calle' : 'calle sin números en el mapa';
   return '';
 }
+// ¿Lo dicho se ve distinto de cómo se entendió? Entonces se enseña debajo, para comprobarlo.
+const saidDiffers = s => s.raw && Core.basic(s.raw).replace(/[^a-z0-9]+/g, ' ').trim() !==
+  Core.basic(label(s)).replace(/[^a-z0-9]+/g, ' ').trim();
+const visible = () => stops.filter(s => !s.delivered);
 
 // ================================================================ guardar en este móvil
 function save() {
   try {
     localStorage.setItem(STORE, JSON.stringify({
-      v: 1, example, nextId, startPoint,
+      v: 2, view, nextId, startPoint,
       stops: stops.map(s => ({
         id: s.id, raw: s.raw, said: s.said, status: s.status, skey: s.street ? s.street.key : null,
         num: s.num, suf: s.suf, x: s.x, y: s.y, approx: s.approx, delivered: s.delivered,
@@ -79,15 +86,16 @@ function save() {
 function restore() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { d = null; }
-  if (!d || !Array.isArray(d.stops)) return false;
+  if (!d || !Array.isArray(d.stops) || d.example) return false;     // la versión anterior guardaba un ejemplo
   const byKey = k => (k && M.byKey.get(k)) || null;
-  example = !!d.example; nextId = d.nextId || 1;
+  nextId = d.nextId || 1;
+  view = d.view === 'route' ? 'route' : 'list';
   startPoint = d.startPoint && isFinite(d.startPoint.x) ? d.startPoint : null;
   stops = d.stops.map(o => {
     const s = Object.assign({}, o, { street: byKey(o.skey), snap: null });
     s.choices = (o.choices || []).map(byKey).filter(Boolean);
     s.alts = (o.alts || []).map(byKey).filter(Boolean);
-    if (s.status === 'ok' && !s.street) { s.status = 'notfound'; }
+    if (s.status === 'ok' && !s.street) s.status = 'notfound';
     delete s.skey;
     return s;
   });
@@ -118,32 +126,36 @@ function forget(id) {
   [...legCache.keys()].forEach(k => { const [a, b] = k.split('>'); if (+a === id || +b === id) legCache.delete(k); });
 }
 
-// Añade lo escrito, dictado o pegado. Devuelve cuántas direcciones se añadieron.
+// Añade lo escrito, dictado o pegado. Devuelve las direcciones añadidas.
 function addText(text) {
   text = String(text || '').trim();
-  if (!text) return 0;
+  if (!text) return [];
   const res = M.resolve(text);
-  if (!res.length) { flash('No entiendo «' + text + '». Di o escribe la calle y el número.', 'bad'); return 0; }
-  if (example) { stops = []; example = false; distCache.clear(); legCache.clear(); }
+  if (!res.length) { flash('No entiendo «' + text + '». Di la calle y el número.', 'bad'); return []; }
   const added = res.map(r => makeStop(res.length === 1 ? text : r.said, r));
   stops.push(...added);
+  freshId = added[added.length - 1].id;
   afterChange(true);
-  const okOnes = added.filter(s => s.status === 'ok');
   if (added.length === 1) {
     const s = added[0];
-    if (s.status === 'ok') flash('Añadida: ' + label(s) + (s.approx ? ' (aprox.)' : ''), 'ok');
+    if (s.status === 'ok') flash('Añadida: ' + label(s) + (s.approx ? ' (nº aproximado)' : ''), 'ok');
     else if (s.status === 'ambiguous') flash('¿Qué calle es «' + s.raw + '»? Elígela en la lista.', 'warn');
     else flash('No encuentro «' + s.raw + '». Corrígela en la lista.', 'bad');
   } else {
-    const rev = added.length - okOnes.length;
-    flash('Añadidas ' + added.length + ' direcciones' + (rev ? '; ' + rev + ' por revisar en la lista' : '') + '.', rev ? 'warn' : 'ok');
+    const rev = added.filter(s => s.status !== 'ok').length;
+    flash('Añadidas ' + added.length + ' direcciones' + (rev ? '; ' + rev + ' por revisar' : '') + '.', rev ? 'warn' : 'ok');
   }
-  if (added.some(s => s.status !== 'ok') && sheetSize === 'min') setSheet('mid');
-  return added.length;
+  scrollToEnd();
+  return added;
+}
+function scrollToEnd() {
+  const box = !$('#review').hidden ? $('#revScroll') : view === 'list' ? $('#listScroll') : null;
+  if (box) requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
 }
 
+// En la pantalla de ruta se recalcula al momento; en la de direcciones, al pulsar «Hacer la ruta».
 function afterChange(reroute) {
-  if (reroute) computeRoute(); else buildLegs();
+  if (view === 'route') { if (reroute) computeRoute(); else buildLegs(); }
   save();
   renderAll();
 }
@@ -205,9 +217,8 @@ function buildLegs() {
   };
   setTimeout(step, 0);
 }
-function nextStop() { return sequence.find(s => !s.delivered) || null; }
-// Metros que quedan por andar: tramos que llegan a una dirección aún sin entregar.
-function pendingSeq() { return sequence.filter(s => !s.delivered); }
+function pendingSeq() { return sequence.filter(s => !s.delivered && s.status === 'ok' && stops.includes(s)); }
+function nextStop() { return pendingSeq()[0] || null; }
 function remainingMeters() {
   const p = pendingSeq();
   let m = 0;
@@ -226,21 +237,21 @@ function toggleDelivered(s) {
   afterChange(false);
   if (s.delivered) {
     const n = nextStop();
-    toast('Entregada la ' + s.order + ' · ' + label(s) + (n ? '. Siguiente: la ' + n.order + '.' : '. ¡Todas entregadas!'),
+    toast('Entregada: ' + label(s) + (n ? '. Siguiente: la ' + n.order + '.' : '. ¡Todas entregadas!'),
       () => { s.delivered = false; s.deliveredAt = 0; afterChange(false); });
-  } else flash('Devuelta a la lista: ' + s.order + ' · ' + label(s), 'ok');
+  } else flash('Devuelta a la lista: ' + label(s), 'ok');
 }
 function openDelivered() {
-  const done = stops.filter(s => s.status === 'ok' && s.delivered).sort((a, b) => b.deliveredAt - a.deliveredAt);
+  const done = stops.filter(s => s.delivered).sort((a, b) => b.deliveredAt - a.deliveredAt);
   const hhmm = t => new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
   openModal('Entregadas: ' + done.length, el('div', { class: 'dlg-body' },
     el('p', { class: 'dlg-note', text: 'Si marcaste una por error, devuélvela a la lista.' }),
     el('ul', { class: 'done-list' }, done.map(s => el('li', null,
       el('span', { class: 'done-txt' },
-        el('strong', { text: s.order + ' · ' + label(s) }),
+        el('strong', { text: label(s) }),
         el('span', { class: 'done-time', text: 'entregada a las ' + hhmm(s.deliveredAt) })),
-      el('button', { class: 'ghost', type: 'button', onclick: () => { closeModal(); toggleDelivered(s); } }, 'Devolver')))),
-    el('div', { class: 'dlg-actions' }, el('button', { class: 'big ghost', type: 'button', onclick: closeModal }, 'Cerrar'))));
+      el('button', { class: 'btn btn-tonal sm', type: 'button', onclick: () => { closeModal(); toggleDelivered(s); } }, 'Devolver')))),
+    el('div', { class: 'dlg-actions' }, el('button', { class: 'btn btn-quiet', type: 'button', onclick: closeModal }, 'Cerrar'))));
 }
 function removeStop(s) {
   const before = stops.slice();
@@ -252,63 +263,203 @@ function removeStop(s) {
 }
 function chooseStreet(s, street) {
   place(s, street);
+  freshId = s.id;
   afterChange(true);
-  flash('Situada: ' + label(s) + (s.approx ? ' (aprox.)' : ''), 'ok');
+  flash('Situada: ' + label(s) + (s.approx ? ' (nº aproximado)' : ''), 'ok');
 }
 function newList() {
-  const before = { stops: stops.slice(), example };
-  stops = []; example = false; sequence = []; selectedId = null; startPoint = null;
+  const before = { stops: stops.slice(), startPoint };
+  stops = []; sequence = []; selectedId = null; startPoint = null;
   distCache.clear(); legCache.clear();
-  afterChange(true);
-  toast('Lista vacía. Ya puedes añadir direcciones.', () => { stops = before.stops; example = before.example; afterChange(true); fitAll(); });
+  closeReview();
+  showView('list');
+  toast('Lista vacía. Ya puedes añadir direcciones.', () => { stops = before.stops; startPoint = before.startPoint; afterChange(true); });
 }
 function loadExample() {
-  stops = []; example = true;
   EXAMPLE.forEach(t => M.resolve(t).forEach(r => stops.push(makeStop(t, r))));
+  afterChange(true);
+  flash('Ejemplo: 8 direcciones del centro. Pulsa «Lista terminada» para seguir.', 'ok');
 }
 
-// ================================================================ pantalla: lista
+// ================================================================ pantallas
+function showView(v) {
+  view = v;
+  $('#viewList').hidden = v !== 'list';
+  $('#viewRoute').hidden = v !== 'route';
+  if (v === 'route') resize();
+  save();
+  renderAll();
+  placeToast();
+}
+function goRoute() {
+  if (dict && dict.active()) dict.stop().catch(() => {});
+  closeReview();
+  view = 'route';
+  computeRoute();
+  selectedId = null;
+  showView('route');
+  setSheet('mid');
+  fitAll();
+}
+function goList() {
+  selectedId = null;
+  showView('list');
+  scrollToEnd();
+}
+
 function renderAll() {
-  renderList(); renderSummary(); renderNext();
-  updateGpsLeg();
-  $('#fromHere').hidden = !(gps && inLleida(gps.x, gps.y) && stops.some(s => s.status === 'ok' && !s.delivered));
-  requestDraw();
+  if (!M) return;
+  renderCounts();
+  if (view === 'list') renderEntries();
+  else { renderNext(); renderRoute(); updateGpsLeg(); updateFromHere(); layoutSheet(); requestDraw(); }
+  if (!$('#review').hidden) renderReview();
+  freshId = null;
 }
-
-function renderSummary() {
-  const sum = $('#summary');
-  const ok = stops.filter(s => s.status === 'ok');
-  const rev = stops.length - ok.length;
-  const left = ok.filter(s => !s.delivered).length;
-  let txt;
-  if (!stops.length) txt = 'Añade la primera dirección';
-  else if (!ok.length) txt = rev + (rev === 1 ? ' dirección por revisar' : ' direcciones por revisar');
-  else if (!left) txt = 'Todas entregadas (' + ok.length + ')';
+function renderCounts() {
+  const vis = visible();
+  const bad = vis.filter(s => s.status !== 'ok').length;
+  const nDone = stops.length - vis.length;
+  const sub = $('#listSum');
+  sub.textContent = '';
+  if (!vis.length) sub.append(nDone ? 'Todas entregadas' : 'Ninguna todavía');
   else {
-    const anyDone = ok.length > left;
-    txt = (anyDone ? 'Quedan ' + left + ' de ' + ok.length : ok.length + (ok.length === 1 ? ' dirección' : ' direcciones')) +
-      (left > 1 || anyDone ? ' · ' + fmtKm(remainingMeters()) + ' km · ' + fmtMin(remainingMeters()) + ' a pie' : '');
+    sub.append(vis.length + (vis.length === 1 ? ' dirección' : ' direcciones'));
+    if (bad) sub.append(' · ', el('span', { class: 'warn', text: bad + ' por revisar' }));
   }
-  sum.querySelector('.sum-main').textContent = txt;
-  const warn = sum.querySelector('.sum-warn');
-  warn.hidden = !(rev && ok.length);
-  warn.textContent = rev + ' por revisar';
-  const nDone = ok.length - left, dc = $('#doneCount');
-  dc.hidden = !nDone;
-  dc.textContent = 'Entregadas: ' + nDone;
-  $('#exampleBar').hidden = !example;
+  ['#doneChipL', '#doneCount'].forEach(id => {
+    const c = $(id);
+    c.hidden = !nDone;
+    c.querySelector('span').textContent = 'Entregadas: ' + nDone;
+  });
+  $('#finishBtn').disabled = !vis.length;
 }
 
+// ---------------------------------------------------------------- paso 1: lista de direcciones
+function renderEntries() {
+  const ol = $('#entries');
+  ol.textContent = '';
+  const vis = visible();
+  vis.forEach((s, i) => ol.appendChild(entryRow(s, i + 1)));
+  const empty = $('#emptyL');
+  empty.hidden = vis.length > 0;
+  const allDone = stops.length > 0;
+  $('#emptyT').textContent = allDone ? '¡Todo entregado!' : 'Empieza la lista';
+  $('#emptyP2').hidden = allDone;
+  $('#exampleBtn').hidden = allDone;
+}
+function entryRow(s, n) {
+  if (s.status !== 'ok') return askRow(s, n);
+  const sub = [];
+  if (saidDiffers(s)) sub.push(el('span', { text: '«' + s.raw + '»' }));
+  if (s.approx) sub.push(el('span', { class: 'tag warn', text: 'nº aproximado' }));
+  return el('li', { class: 'entry' + (s.id === freshId ? ' fresh' : ''), 'data-id': s.id },
+    el('button', { class: 'entry-main', type: 'button', 'aria-label': n + '. ' + label(s) + '. Opciones', onclick: () => openStopMenu(s) },
+      el('span', { class: 'entry-n', text: String(n) }),
+      el('span', null,
+        el('span', { class: 'entry-addr', text: label(s) }),
+        sub.length ? el('span', { class: 'entry-sub' }, sub) : null),
+      icon('more', 'entry-more')));
+}
+function askRow(s, n) {
+  const amb = s.status === 'ambiguous';
+  const choices = (amb ? s.choices : (s.alts || []).slice(0, 3)).slice(0, 5);
+  return el('li', { class: 'entry ask ' + (amb ? 'amb' : 'nf') + (s.id === freshId ? ' fresh' : ''), 'data-id': s.id },
+    el('div', { class: 'ask-head' },
+      el('span', { class: 'entry-n', text: String(n) }),
+      el('p', { class: 'ask-q' },
+        amb ? '¿Qué calle es ' : 'No encuentro ', el('strong', { text: '«' + s.raw + '»' }),
+        amb ? '?' : choices.length ? '. ¿Es alguna de estas?' : '.')),
+    choices.length ? el('div', { class: 'choices' }, choices.map(c =>
+      el('button', { class: 'choice', type: 'button', onclick: () => chooseStreet(s, c) }, c.name + numTxt(s)))) : null,
+    el('div', { class: 'ask-foot' },
+      el('button', { class: 'btn sm', type: 'button', onclick: () => openEdit(s) }, 'Corregir'),
+      el('button', { class: 'btn sm danger', type: 'button', onclick: () => removeStop(s) }, 'Borrar')));
+}
+
+// ---------------------------------------------------------------- revisar al terminar
+function openReview() {
+  if (!visible().length) return;
+  if (dict && dict.active()) dict.stop().catch(() => {});
+  const v = $('#addr').value.trim();
+  if (v) { $('#addr').value = ''; addText(v); }          // lo que quedó escrito sin añadir
+  $('#review').hidden = false;
+  $('#revMsg').hidden = true;
+  renderReview();
+  $('#revScroll').scrollTop = 0;
+}
+function closeReview() {
+  $('#review').hidden = true;
+  $('#revAddr').value = '';
+  if (view === 'list') renderAll();
+}
+function renderReview() {
+  const vis = visible();
+  const bad = vis.filter(s => s.status !== 'ok').length;
+  const ok = vis.length - bad;
+  const note = $('#revNote');
+  note.textContent = '';
+  note.append(vis.length === 1 ? 'Has dicho o escrito 1 dirección.' : 'Has dicho o escrito ' + vis.length + ' direcciones.',
+    ' Compáralas con las cartas: si falta alguna, añádela abajo.');
+  if (bad) note.append(' ', el('span', { class: 'warn', text:
+    (bad === 1 ? '1 está sin situar: elige la calle o corrígela' : bad + ' están sin situar: elige la calle o corrígelas') +
+    '; si no, se quedan fuera de la ruta.' }));
+  const ol = $('#revList');
+  ol.textContent = '';
+  vis.forEach((s, i) => ol.appendChild(entryRow(s, i + 1)));
+  const go = $('#goRoute');
+  go.disabled = !ok;
+  go.textContent = ok ? 'Hacer la ruta (' + ok + (ok === 1 ? ' dirección)' : ' direcciones)') : 'Hacer la ruta';
+}
+
+// ---------------------------------------------------------------- paso 2: ruta
 function renderNext() {
-  const n = nextStop();
-  const card = $('#next');
-  if (!n || example) { card.hidden = true; return; }
-  card.hidden = false;
-  card.querySelector('.next-num').textContent = n.order;
-  card.querySelector('.next-addr').textContent = label(n);
-  card.querySelector('.next-note').textContent = approxText(n);
-  card.querySelector('.next-note').hidden = !n.approx;
+  const p = pendingSeq(), n = p[0];
+  $('#next').hidden = !n;
+  $('#allDone').hidden = !!n;
+  if (!n) {
+    $('#allDoneTxt').textContent = sequence.some(s => s.delivered) ? '¡Todo entregado!' : 'No hay direcciones en la ruta.';
+    return;
+  }
+  $('.next-num').textContent = n.order;
+  $('#nextK').textContent = p.length === 1 ? 'Última entrega' : 'Siguiente · quedan ' + p.length;
+  $('.next-addr').textContent = label(n);
+  const note = $('.next-note');
+  note.textContent = approxText(n);
+  note.hidden = !n.approx;
   $('#nextNav').href = mapsUrl(n);
+  $('#nextNav').setAttribute('aria-label', 'Cómo llegar con Google Maps a ' + label(n));
+}
+function renderRoute() {
+  const ol = $('#route');
+  ol.textContent = '';
+  const p = pendingSeq();
+  p.forEach((s, i) => ol.appendChild(routeRow(s, i === 0)));
+  const total = sequence.filter(s => stops.includes(s)).length, left = p.length;
+  let txt;
+  if (!left) txt = total ? 'Todas entregadas (' + total + ')' : 'Sin direcciones';
+  else {
+    const m = remainingMeters();
+    txt = (left === total ? left + (left === 1 ? ' dirección' : ' direcciones') : 'Quedan ' + left + ' de ' + total) +
+      (left > 1 ? ' · ' + fmtKm(m) + ' km · ' + fmtMin(m) + ' a pie' : '');
+  }
+  $('#routeSum').textContent = txt;
+  const unplaced = visible().filter(s => s.status !== 'ok' || !sequence.includes(s)).length;
+  const w = $('#routeWarn');
+  w.hidden = !unplaced;
+  w.textContent = unplaced === 1 ? '1 dirección sin situar no está en la ruta: corrígela en «Direcciones».'
+    : unplaced + ' direcciones sin situar no están en la ruta: corrígelas en «Direcciones».';
+}
+function routeRow(s, isNext) {
+  return el('li', { class: 'stop' + (isNext ? ' is-next' : '') + (s.id === selectedId ? ' sel' : ''), 'data-id': s.id },
+    el('button', { class: 'stop-main', type: 'button', 'aria-label': 'Ver en el mapa: ' + s.order + '. ' + label(s), onclick: () => select(s, true) },
+      el('span', { class: 'num', text: String(s.order) }),
+      el('span', null,
+        el('span', { class: 'stop-addr', text: label(s) }),
+        s.approx ? el('span', { class: 'tag warn', text: 'nº aproximado' }) : null)),
+    el('a', { class: 'sq nav', href: mapsUrl(s), target: '_blank', rel: 'noopener', 'aria-label': 'Cómo llegar con Google Maps a ' + label(s) },
+      icon('nav'), el('span', { text: 'Ir' })),
+    el('button', { class: 'sq ok', type: 'button', 'aria-label': 'Marcar entregada: ' + label(s), onclick: () => toggleDelivered(s) },
+      icon('check'), el('span', { text: 'Entregar' })));
 }
 // Coordenadas reales (grados) de un punto del mapa, y enlace a Google Maps a pie hasta él.
 function latLon(x, y) {
@@ -319,75 +470,43 @@ function mapsUrl(s) {
   const p = latLon(s.x, s.y);
   return 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat.toFixed(6) + '%2C' + p.lon.toFixed(6) + '&travelmode=walking';
 }
-
-function renderList() {
-  const ol = $('#list');
-  ol.textContent = '';
-  const attention = stops.filter(s => s.status !== 'ok');
-  const ordered = stops.filter(s => s.status === 'ok' && !s.delivered).sort((a, b) => (a.order || 1e9) - (b.order || 1e9));
-  attention.forEach(s => ol.appendChild(rowAsk(s)));
-  const nx = nextStop();
-  ordered.forEach(s => ol.appendChild(rowOk(s, s === nx)));
-  const empty = $('#empty');
-  empty.hidden = attention.length + ordered.length > 0;
-  empty.textContent = stops.length ? '¡Todo entregado! Puedes verlas en «Entregadas».'
-    : 'No hay direcciones. Pulsa el micrófono y di, por ejemplo, «calle Mayor 25».';
-}
-
-function rowOk(s, isNext) {
-  const sub = [];
-  if (s.raw && s.raw.toLowerCase() !== label(s).toLowerCase()) sub.push(el('span', { class: 'said', text: '«' + s.raw + '»' }));
-  if (s.approx) sub.push(el('span', { class: 'chip', text: 'aprox.' }));
-  return el('li', { class: 'stop' + (s.delivered ? ' done' : '') + (isNext ? ' is-next' : '') + (s.id === selectedId ? ' sel' : ''), 'data-id': s.id },
-    el('button', { class: 'num', type: 'button', 'aria-label': 'Ver la ' + (s.order || '') + ' en el mapa', onclick: () => select(s, true) },
-      s.delivered ? icon('check') : String(s.order || '·')),
-    el('button', { class: 'body', type: 'button', onclick: () => select(s, true) },
-      el('span', { class: 'addr', text: label(s) }),
-      sub.length ? el('span', { class: 'sub' }, sub) : null),
-    el('button', { class: 'more', type: 'button', 'aria-label': 'Más opciones: ' + label(s), onclick: () => openStopMenu(s) }, icon('more')),
-    el('button', { class: 'check', type: 'button', 'aria-pressed': s.delivered ? 'true' : 'false',
-      'aria-label': (s.delivered ? 'Desmarcar entregada: ' : 'Marcar entregada: ') + label(s), onclick: () => toggleDelivered(s) },
-      icon('check'), el('span', { text: s.delivered ? 'Hecho' : 'Entregar' })));
-}
-
-function rowAsk(s) {
-  const amb = s.status === 'ambiguous';
-  const choices = (amb ? s.choices : s.choices || []).slice(0, 5);
-  return el('li', { class: 'stop ask ' + (amb ? 'amb' : 'nf'), 'data-id': s.id },
-    el('p', { class: 'ask-q' }, amb ? '¿Qué calle es ' : 'No encuentro ', el('strong', { text: '«' + s.raw + '»' }), amb ? '?' : '.'),
-    choices.length ? el('div', { class: 'choices' }, choices.map(c =>
-      el('button', { class: 'choice', type: 'button', onclick: () => chooseStreet(s, c) },
-        c.name + (s.num != null ? ', ' + s.num + (s.suf || '') : '')))) : null,
-    el('div', { class: 'ask-foot' },
-      el('button', { class: 'ghost', type: 'button', onclick: () => openEdit(s) }, 'Corregir'),
-      el('button', { class: 'ghost danger', type: 'button', onclick: () => removeStop(s) }, 'Borrar')));
-}
-
 function select(s, center) {
   selectedId = s.id;
-  renderList();
+  renderRoute();
   if (center) {
     if (sheetSize === 'max') setSheet('mid');
     centerOn(s);
   }
   requestDraw();
 }
+function updateFromHere() {
+  $('#fromHere').hidden = !(gps && inLleida(gps.x, gps.y) && pendingSeq().length > 1);
+}
 
 // ---------------------------------------------------------------- mensajes
 let flashT = 0;
 function flash(text, kind) {
-  const m = $('#msg');
+  const m = !$('#review').hidden ? $('#revMsg') : view === 'list' ? $('#msg') : null;
+  if (!m) { toast(text); return; }
   m.textContent = text; m.className = 'msg ' + (kind || ''); m.hidden = false;
-  clearTimeout(flashT); flashT = setTimeout(() => { m.hidden = true; layoutSheet(); }, 5000);
-  layoutSheet();
+  clearTimeout(flashT);
+  flashT = setTimeout(() => { $('#msg').hidden = true; $('#revMsg').hidden = true; }, 5000);
 }
 let toastT = 0, undoFn = null;
 function toast(text, undo) {
   $('#toastTxt').textContent = text;
-  undoFn = undo;
+  undoFn = undo || null;
   $('#undo').hidden = !undo;
   $('#toast').hidden = false;
+  placeToast();
   clearTimeout(toastT); toastT = setTimeout(() => { $('#toast').hidden = true; undoFn = null; }, 7000);
+}
+function placeToast() {
+  let b = 24;
+  if (!$('#review').hidden) b = $('#review .panel-foot').offsetHeight + 12;
+  else if (view === 'list') b = $('#dock').offsetHeight + 12;
+  else b = sheetH + 12;
+  document.documentElement.style.setProperty('--toast-b', b + 'px');
 }
 
 // ---------------------------------------------------------------- ventanas
@@ -396,35 +515,35 @@ function openModal(title, body) {
   d.textContent = '';
   d.append(el('h2', { id: 'dlgTitle', text: title }), body);
   $('#modal').hidden = false;
-  const f = d.querySelector('input, textarea, button');
+  const f = d.querySelector('input, textarea');
   if (f) setTimeout(() => f.focus(), 30);
 }
 function closeModal() { $('#modal').hidden = true; }
 
 function openStopMenu(s) {
+  const ok = s.status === 'ok';
   const alts = (s.alts || []).filter(c => c !== s.street);
-  openModal((s.order ? s.order + ' · ' : '') + label(s), el('div', { class: 'dlg-body' },
-    s.raw ? el('p', { class: 'dlg-note', text: 'Dijiste o escribiste: «' + s.raw + '»' }) : null,
+  openModal(label(s), el('div', { class: 'dlg-body' },
+    saidDiffers(s) ? el('p', { class: 'dlg-note', text: 'Dijiste o escribiste: «' + s.raw + '»' }) : null,
     s.approx ? el('p', { class: 'dlg-note', text: 'Posición: ' + approxText(s) + '.' }) : null,
     el('div', { class: 'dlg-actions' },
-      el('button', { class: 'big', type: 'button', onclick: () => { closeModal(); select(s, true); } }, 'Ver en el mapa'),
-      el('button', { class: 'big', type: 'button', onclick: () => { closeModal(); toggleDelivered(s); } },
-        s.delivered ? 'Marcar como pendiente' : 'Marcar como entregada'),
-      el('button', { class: 'big', type: 'button', onclick: () => openEdit(s) }, 'Corregir la dirección'),
-      alts.length ? el('button', { class: 'big', type: 'button', onclick: () => openAlts(s, alts) }, 'Es otra calle…') : null,
-      el('button', { class: 'big danger', type: 'button', onclick: () => { closeModal(); removeStop(s); } }, 'Borrar esta dirección'),
-      el('button', { class: 'big ghost', type: 'button', onclick: closeModal }, 'Cerrar'))));
+      ok ? el('a', { class: 'btn btn-nav', href: mapsUrl(s), target: '_blank', rel: 'noopener', onclick: closeModal },
+        icon('nav'), 'Cómo llegar · Google Maps') : null,
+      el('button', { class: 'btn btn-tonal', type: 'button', onclick: () => openEdit(s) }, 'Corregir la dirección'),
+      alts.length ? el('button', { class: 'btn btn-tonal', type: 'button', onclick: () => openAlts(s, alts) }, 'Es otra calle…') : null,
+      el('button', { class: 'btn btn-tonal danger', type: 'button', onclick: () => { closeModal(); removeStop(s); } }, 'Borrar esta dirección'),
+      el('button', { class: 'btn btn-quiet', type: 'button', onclick: closeModal }, 'Cerrar'))));
 }
 function openAlts(s, alts) {
   openModal('¿Qué calle es?', el('div', { class: 'dlg-body' },
     el('p', { class: 'dlg-note', text: 'Dijiste o escribiste: «' + s.raw + '»' }),
     el('div', { class: 'dlg-actions' },
-      alts.map(c => el('button', { class: 'big', type: 'button', onclick: () => { closeModal(); chooseStreet(s, c); } },
-        c.name + (s.num != null ? ', ' + s.num + (s.suf || '') : ''))),
-      el('button', { class: 'big ghost', type: 'button', onclick: closeModal }, 'Cancelar'))));
+      alts.map(c => el('button', { class: 'btn btn-tonal', type: 'button', onclick: () => { closeModal(); chooseStreet(s, c); } },
+        c.name + numTxt(s))),
+      el('button', { class: 'btn btn-quiet', type: 'button', onclick: closeModal }, 'Cancelar'))));
 }
 function openEdit(s) {
-  const inp = el('input', { id: 'editInput', class: 'field', type: 'text', value: s.raw || '', autocomplete: 'off', enterkeyhint: 'done', 'aria-label': 'Calle y número' });
+  const inp = el('input', { class: 'field', type: 'text', value: s.raw || '', autocomplete: 'off', enterkeyhint: 'done', 'aria-label': 'Calle y número' });
   const go = ev => {
     if (ev) ev.preventDefault();
     const v = inp.value.trim();
@@ -432,100 +551,132 @@ function openEdit(s) {
     const res = M.resolve(v);
     if (!res.length) { inp.setCustomValidity('Escribe la calle y el número'); inp.reportValidity(); return; }
     closeModal();
-    const r = res[0];
     const idx = stops.indexOf(s);
-    const ns = makeStop(v, r);
+    const ns = makeStop(v, res[0]);
     ns.id = s.id; ns.delivered = s.delivered; ns.deliveredAt = s.deliveredAt;
     forget(s.id);
     stops.splice(idx, 1, ns);
     res.slice(1).forEach(rr => stops.push(makeStop(rr.said, rr)));
+    freshId = ns.id;
     afterChange(true);
-    if (ns.status === 'ok') { flash('Corregida: ' + label(ns), 'ok'); select(ns, true); }
+    if (ns.status === 'ok') flash('Corregida: ' + label(ns), 'ok');
   };
   inp.addEventListener('input', () => inp.setCustomValidity(''));
   openModal('Corregir la dirección', el('form', { class: 'dlg-body', onsubmit: go },
     inp,
     el('div', { class: 'dlg-actions' },
-      el('button', { class: 'big primary', type: 'submit' }, 'Guardar'),
-      el('button', { class: 'big ghost', type: 'button', onclick: closeModal }, 'Cancelar'))));
+      el('button', { class: 'btn btn-primary', type: 'submit' }, 'Guardar'),
+      el('button', { class: 'btn btn-quiet', type: 'button', onclick: closeModal }, 'Cancelar'))));
 }
 function openPaste() {
-  const ta = el('textarea', { id: 'pasteArea', class: 'field', rows: '8', placeholder: 'Una dirección por línea:\ncalle Mayor 31\navenida Blondel 52\n…', 'aria-label': 'Lista de direcciones' });
+  const ta = el('textarea', { class: 'field', rows: '8', placeholder: 'Una dirección por línea:\nMayor 31\nBlondel 52\n…', 'aria-label': 'Lista de direcciones' });
   openModal('Pegar una lista', el('form', { class: 'dlg-body', onsubmit: ev => {
     ev.preventDefault();
     const v = ta.value.trim();
     if (!v) return;
     closeModal();
     addText(v);
-    fitAll();
   } },
     el('p', { class: 'dlg-note', text: 'Pega aquí las direcciones (mantén pulsado y elige «Pegar»). Una por línea.' }),
     ta,
     el('div', { class: 'dlg-actions' },
-      el('button', { class: 'big primary', type: 'submit' }, 'Añadir todas'),
-      el('button', { class: 'big ghost', type: 'button', onclick: closeModal }, 'Cancelar'))));
+      el('button', { class: 'btn btn-primary', type: 'submit' }, 'Añadir todas'),
+      el('button', { class: 'btn btn-quiet', type: 'button', onclick: closeModal }, 'Cancelar'))));
 }
 function openNewList() {
   const n = stops.length;
-  if (!n) { flash('La lista ya está vacía.', ''); return; }
+  if (!n) { closeModal(); return; }
   openModal('¿Empezar una lista nueva?', el('div', { class: 'dlg-body' },
-    el('p', { class: 'dlg-note', text: 'Se quitarán las ' + n + ' direcciones de ahora. Podrás deshacerlo justo después.' }),
+    el('p', { class: 'dlg-note', text: 'Se quitarán las ' + n + ' direcciones de ahora (también las entregadas). Podrás deshacerlo justo después.' }),
     el('div', { class: 'dlg-actions' },
-      el('button', { class: 'big danger', type: 'button', onclick: () => { closeModal(); newList(); } }, 'Sí, lista nueva'),
-      el('button', { class: 'big ghost', type: 'button', onclick: closeModal }, 'Cancelar'))));
+      el('button', { class: 'btn btn-tonal danger', type: 'button', onclick: () => { closeModal(); newList(); } }, 'Sí, lista nueva'),
+      el('button', { class: 'btn btn-quiet', type: 'button', onclick: closeModal }, 'Cancelar'))));
+}
+function openMore() {
+  const empty = !stops.length;
+  openModal('Más opciones', el('div', { class: 'dlg-body' }, el('div', { class: 'dlg-actions' },
+    el('button', { class: 'btn btn-tonal', type: 'button', onclick: openPaste }, 'Pegar una lista'),
+    empty ? el('button', { class: 'btn btn-tonal', type: 'button', onclick: () => { closeModal(); loadExample(); } }, 'Probar con un ejemplo') : null,
+    empty ? null : el('button', { class: 'btn btn-tonal danger', type: 'button', onclick: openNewList }, 'Empezar una lista nueva'),
+    el('button', { class: 'btn btn-tonal', type: 'button', onclick: openHelp }, 'Cómo funciona'),
+    el('button', { class: 'btn btn-quiet', type: 'button', onclick: closeModal }, 'Cerrar'))));
 }
 function openHelp() {
   const tpl = $('#helpTpl').content.cloneNode(true);
   const body = el('div', { class: 'dlg-body help' }, tpl,
-    el('div', { class: 'dlg-actions' }, el('button', { class: 'big ghost', type: 'button', onclick: closeModal }, 'Cerrar')));
+    el('div', { class: 'dlg-actions' }, el('button', { class: 'btn btn-quiet', type: 'button', onclick: closeModal }, 'Cerrar')));
   openModal('Cómo funciona', body);
   const src = body.querySelector('.data-src');
-  if (src && M) src.textContent = 'Callejero: © colaboradores de OpenStreetMap (licencia ODbL), ' + M.data.source.replace(/^.*downloaded /, 'descargado el ') + '. ' +
-    M.streets.length + ' calles y ' + M.data.addr.length + ' portales.';
+  if (src && M) src.textContent = 'Callejero: © colaboradores de OpenStreetMap (licencia ODbL), ' +
+    M.data.source.replace(/^.*downloaded /, 'descargado el ') + '. ' + M.streets.length + ' calles y ' + M.data.addr.length +
+    ' portales. Letra Inter (licencia SIL OFL).';
 }
 
 // ================================================================ dictado
 let dict = null, dictNoLang = false;
+const mics = () => [$('#mic'), $('#revMic')];
+const target = () => (!$('#review').hidden ? $('#revAddr') : $('#addr'));
 function setupDictation() {
-  const p = (window.claude && typeof window.claude.use === 'function') ? window.claude.use('dictation') : Promise.resolve(null);
+  let p = Promise.resolve(null);
+  try { if (window.claude && typeof window.claude.use === 'function') p = Promise.resolve(window.claude.use('dictation')).catch(() => null); } catch (e) { /* sin Claude */ }
   p.then(d => {
     if (!d) d = webSpeech();
-    if (!d) return;
+    if (!d) { noMic(); return; }
     dict = d;
-    $('#mic').hidden = false;
+    mics().forEach(m => { m.hidden = false; });
     $('#kbdHint').hidden = true;
+    placeToast();
     d.onPartial(({ text }) => { showHear(text); });
-    d.onFinal(({ text }) => {
-      const inp = $('#addr');
-      inp.value = inp.value.trim() ? inp.value + text : text.replace(/^\s+/, '');
+    d.onFinal(({ text, alts }) => {
+      const inp = target();
+      const prefix = inp.value.trim() ? inp.value.trim() + ' ' : '';
+      const options = (alts && alts.length ? alts : [text]).map(a => String(a).trim()).filter(Boolean);
+      if (!options.length) return;
+      inp.value = bestTranscript(prefix, options);
       showHear('');
-      autoAdd();
+      autoAdd(inp);
     });
     d.onState(({ state, reason }) => {
-      const mic = $('#mic');
       const on = state !== 'idle';
-      mic.classList.toggle('on', on);
-      mic.setAttribute('aria-pressed', on ? 'true' : 'false');
-      mic.setAttribute('aria-label', on ? 'Parar el micrófono' : 'Dictar una dirección');
-      $('#hear').hidden = !on;
+      mics().forEach(m => {
+        m.classList.toggle('on', on);
+        m.setAttribute('aria-pressed', on ? 'true' : 'false');
+        m.setAttribute('aria-label', on ? 'Parar el micrófono' : 'Dictar una dirección');
+      });
+      $('#mic .lbl').textContent = on ? 'Parar' : 'Hablar';
+      document.querySelectorAll('.hear').forEach(h => { h.hidden = !on; });
       if (on) showHear('');
       if (state === 'idle') {
-        if (reason === 'not_granted') { hideMic(); flash('El micrófono no está permitido. Escribe la dirección o usa el micrófono del teclado.', 'warn'); }
+        if (reason === 'not_granted') { noMic(); flash('El micrófono no está permitido. Escribe la dirección o usa el micrófono del teclado.', 'warn'); }
         else if (reason === 'unavailable') {
-          if (!dictNoLang) { dictNoLang = true; flash('Vuelve a pulsar el micrófono.', 'warn'); }
-          else { hideMic(); flash('El dictado no está disponible aquí. Usa el micrófono del teclado.', 'warn'); }
+          if (!dictNoLang) { dictNoLang = true; flash('Vuelve a pulsar «Hablar».', 'warn'); }
+          else { noMic(); flash('El dictado no está disponible aquí. Usa el micrófono del teclado.', 'warn'); }
         } else if (reason === 'rate_limited') flash('El micrófono está ocupado. Prueba otra vez en unos segundos.', 'warn');
         else if (reason === 'upstream_error') flash('No se pudo usar el micrófono. Prueba otra vez.', 'bad');
-        const v = $('#addr').value.trim();
+        const v = target().value.trim();
         if (v) flash('Falta el número de «' + v + '»: dilo, escríbelo o pulsa Añadir.', 'warn');
       }
-      layoutSheet();
+      placeToast();
     });
-  }).catch(() => {});
+  });
+}
+// De las versiones que oye el teléfono, se queda con la que mejor casa con una calle de Lleida.
+function bestTranscript(prefix, options) {
+  if (options.length < 2) return prefix + options[0];
+  let best = prefix + options[0], bv = -Infinity;
+  options.forEach((o, i) => {
+    const t = prefix + o;
+    const res = M.resolve(t);
+    let v = 0;
+    res.forEach(r => { v += r.status === 'ok' ? 2 + (r.score || 0) : r.status === 'ambiguous' ? 1 : 0; });
+    v = res.length ? v / res.length : -1;
+    v -= i * 0.02;                              // a igualdad, la que el teléfono cree más probable
+    if (v > bv) { bv = v; best = t; }
+  });
+  return best;
 }
 // Dictado con el reconocimiento de voz del propio navegador (Chrome en Android), fuera de Claude.
-// Misma forma que el dictado de Claude. Escucha frase a frase y vuelve a escuchar
-// mientras se le hable; se para sola tras un silencio.
+// Escucha frase a frase y vuelve a escuchar mientras se le hable; se para sola tras un silencio.
 function webSpeech() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return null;
@@ -536,7 +687,7 @@ function webSpeech() {
   function session(resolve, reject) {
     let heard = false, err = null, opened = false;
     rec = new SR();
-    rec.lang = 'es-ES'; rec.continuous = false; rec.interimResults = true; rec.maxAlternatives = 1;
+    rec.lang = 'es-ES'; rec.continuous = false; rec.interimResults = true; rec.maxAlternatives = 5;
     rec.onstart = () => { opened = true; if (state !== 'listening') setState('listening'); if (resolve) resolve(); };
     rec.onresult = ev => {
       let interim = '';
@@ -545,7 +696,9 @@ function webSpeech() {
         if (r.isFinal) {
           if (t && !(t === lastFinal && Date.now() - lastFinalT < 2000)) {
             lastFinal = t; lastFinalT = Date.now(); heard = true;
-            emit('final', { text: ' ' + t });
+            const alts = [];
+            for (let j = 0; j < r.length; j++) { const a = r[j].transcript.trim(); if (a && !alts.includes(a)) alts.push(a); }
+            emit('final', { text: ' ' + t, alts });
           }
         } else interim += t + ' ';
       }
@@ -579,24 +732,28 @@ function webSpeech() {
     onState(f) { H.state.push(f); return () => {}; },
   };
 }
-function hideMic() { $('#mic').hidden = true; $('#kbdHint').hidden = false; dict = null; layoutSheet(); }
+function noMic() {
+  mics().forEach(m => { m.hidden = true; });
+  $('#kbdHint').hidden = false;
+  dict = null;
+  placeToast();
+}
 function showHear(text) {
-  $('#hearTxt').textContent = text ? '«' + text + '»' : 'Di la calle y el número…';
+  document.querySelectorAll('.hear-txt').forEach(h => { h.textContent = text ? '«' + text + '»' : 'di la calle y el número…'; });
 }
 function micClick() {
   if (!dict) return;
   if (dict.active()) { dict.stop().catch(() => {}); return; }
   dict.start(dictNoLang ? undefined : { language: 'es' }).catch(err => {
     const c = err && err.code;
-    if (c === 'not_granted') { hideMic(); flash('El micrófono no está permitido. Escribe la dirección o usa el micrófono del teclado.', 'warn'); }
-    else if (c === 'dismissed') flash('Pulsa otra vez el micrófono y acepta para dictar.', 'warn');
-    else if (c === 'unavailable' && !dictNoLang) { dictNoLang = true; flash('Vuelve a pulsar el micrófono.', 'warn'); }
-    else if (c === 'unavailable') hideMic();
+    if (c === 'not_granted') { noMic(); flash('El micrófono no está permitido. Escribe la dirección o usa el micrófono del teclado.', 'warn'); }
+    else if (c === 'dismissed') flash('Pulsa otra vez «Hablar» y acepta para dictar.', 'warn');
+    else if (c === 'unavailable' && !dictNoLang) { dictNoLang = true; flash('Vuelve a pulsar «Hablar».', 'warn'); }
+    else if (c === 'unavailable') noMic();
   });
 }
 // Mientras dicta: en cuanto lo dicho tiene calle y número, se añade solo.
-function autoAdd() {
-  const inp = $('#addr');
+function autoAdd(inp) {
   const v = inp.value.trim();
   if (!v) return;
   const segs = M.splitText(v);
@@ -610,7 +767,7 @@ function autoAdd() {
 // ================================================================ mapa
 const cv = $('#map'), ctx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1;
-const view = { cx: 0, cy: 0, s: 0.35 };
+const view2d = { cx: 0, cy: 0, s: 0.35 };
 let paths = null, labels = [], C = {};
 let drawQueued = false;
 const textW = new Map();
@@ -622,23 +779,24 @@ function readColors() {
     land: g('--m-land'), road: g('--m-road'), main: g('--m-main'), ped: g('--m-ped'), casing: g('--m-casing'),
     foot: g('--m-foot'), track: g('--m-track'), water: g('--m-water'), park: g('--m-park'), rail: g('--m-rail'),
     label: g('--m-label'), halo: g('--m-halo'), accent: g('--accent'), accentInk: g('--accent-ink'),
-    ink: g('--ink'), panel: g('--panel'), ok: g('--ok'), done: g('--m-done'), warn: g('--warn'), gps: g('--gps'),
+    ink: g('--ink'), panel: g('--panel'), ok: g('--ok'), warn: g('--warn'), gps: g('--gps'),
   };
 }
 function requestDraw() {
-  if (drawQueued) return;
+  if (drawQueued || view !== 'route') return;
   drawQueued = true;
   requestAnimationFrame(() => { drawQueued = false; draw(); });
 }
 function resize() {
   const r = cv.getBoundingClientRect();
+  if (!r.width || !r.height) return;
   W = r.width; H = r.height; DPR = Math.min(window.devicePixelRatio || 1, 2.5);
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   layoutSheet();
   requestDraw();
 }
-const toSX = x => W / 2 + (x - view.cx) * view.s;
-const toSY = y => H / 2 - (y - view.cy) * view.s;
+const toSX = x => W / 2 + (x - view2d.cx) * view2d.s;
+const toSY = y => H / 2 - (y - view2d.cy) * view2d.s;
 
 function buildPaths() {
   const d = M.data, xs = M.xs, ys = M.ys;
@@ -689,29 +847,29 @@ function buildLabels() {
 }
 
 const WM = [16, 14, 12, 9, 8, 5, 2.5, 3];          // ancho real aproximado (m) por tipo de vía
-const MINPX = [2.6, 2.4, 2.1, 1.5, 1.5, 0.9, 0.8, 0.8];
+const MINPX = [2.6, 2.4, 2.1, 1.6, 1.6, 0.9, 0.8, 0.8];
 function draw() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = C.land; ctx.fillRect(0, 0, cv.width, cv.height);
-  if (!paths) return;
-  const s = view.s, k = DPR * s;
-  ctx.setTransform(k, 0, 0, k, DPR * (W / 2 - view.cx * s), DPR * (H / 2 + view.cy * s));
+  if (!paths || !W) return;
+  const s = view2d.s, k = DPR * s;
+  ctx.setTransform(k, 0, 0, k, DPR * (W / 2 - view2d.cx * s), DPR * (H / 2 + view2d.cy * s));
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.fillStyle = C.park; ctx.fill(paths.park);
   ctx.fillStyle = C.water; ctx.fill(paths.water);
   ctx.strokeStyle = C.water; ctx.lineWidth = Math.max(8, 2 / s); ctx.stroke(paths.river);
-  ctx.strokeStyle = C.rail; ctx.lineWidth = 1.6 / s; ctx.setLineDash([7 / s, 5 / s]); ctx.stroke(paths.rail); ctx.setLineDash([]);
+  ctx.strokeStyle = C.rail; ctx.lineWidth = 1.4 / s; ctx.setLineDash([7 / s, 5 / s]); ctx.stroke(paths.rail); ctx.setLineDash([]);
   const px = c => Math.min(Math.max(WM[c] * s, MINPX[c]), 40);
-  const lod = s >= 0.2;
-  if (lod) {
-    const dash = s > 0.9;
+  // Menos ruido: caminos y senderos sólo de cerca; calles de servicio a media distancia.
+  if (s >= 0.7) {
+    const dash = s > 1.2;
     ctx.strokeStyle = C.track; ctx.lineWidth = px(7) / s; ctx.setLineDash(dash ? [4 / s, 3 / s] : []); ctx.stroke(paths.cls[7]);
     ctx.strokeStyle = C.foot; ctx.lineWidth = px(6) / s; ctx.setLineDash(dash ? [3 / s, 2.5 / s] : []); ctx.stroke(paths.cls[6]);
     ctx.setLineDash([]);
   }
-  const order = lod ? [5, 3, 4, 2, 1, 0] : [3, 4, 2, 1, 0];
+  const order = s >= 0.45 ? [5, 3, 4, 2, 1, 0] : [3, 4, 2, 1, 0];
   ctx.strokeStyle = C.casing;
-  for (const c of order) { ctx.lineWidth = (px(c) + (c <= 2 ? 2 : 1.3)) / s; ctx.stroke(paths.cls[c]); }
+  for (const c of order) { ctx.lineWidth = (px(c) + (c <= 2 ? 1.6 : 1.1)) / s; ctx.stroke(paths.cls[c]); }
   for (const c of order) {
     ctx.strokeStyle = c <= 1 ? C.main : c === 4 ? C.ped : C.road;
     ctx.lineWidth = px(c) / s; ctx.stroke(paths.cls[c]);
@@ -724,18 +882,18 @@ function draw() {
 }
 
 function drawLabels() {
-  const s = view.s;
+  const s = view2d.s;
   if (s < 0.16) return;
   const placed = [];
   let count = 0;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
   for (const L of labels) {
-    if (count > 90) break;
+    if (count > 80) break;
     if (s < 0.32 && L.cls > 1) continue;
     const x = toSX(L.x), y = toSY(L.y);
     if (x < -60 || y < -30 || x > W + 60 || y > H + 30) continue;
-    const font = (L.cls <= 1 ? '700 ' : '400 ') + (s > 1.2 ? 14 : 13) + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
+    const font = (L.cls <= 1 ? '600 ' : '500 ') + (s > 1.2 ? 13.5 : 12.5) + 'px ' + FONT;
     ctx.font = font;
     const key = font + L.text;
     let w = textW.get(key);
@@ -743,8 +901,8 @@ function drawLabels() {
     if (w + 10 > L.len * s) continue;
     let a = -L.ang;
     if (a > Math.PI / 2) a -= Math.PI; else if (a < -Math.PI / 2) a += Math.PI;
-    const hw = (Math.abs(Math.cos(a)) * w + Math.abs(Math.sin(a)) * 16) / 2 + 2;
-    const hh = (Math.abs(Math.sin(a)) * w + Math.abs(Math.cos(a)) * 16) / 2 + 2;
+    const hw = (Math.abs(Math.cos(a)) * w + Math.abs(Math.sin(a)) * 16) / 2 + 3;
+    const hh = (Math.abs(Math.sin(a)) * w + Math.abs(Math.cos(a)) * 16) / 2 + 3;
     const box = [x - hw, y - hh, x + hw, y + hh];
     if (placed.some(b => b[0] < box[2] && box[0] < b[2] && b[1] < box[3] && box[1] < b[3])) continue;
     placed.push(box); count++;
@@ -770,17 +928,16 @@ function drawRoute() {
   const todoPts = [];
   for (let k = 0; k + 1 < seq.length; k++) {
     const { pts, ready } = legPoints(seq[k], seq[k + 1]);
-    const target = ready ? todoPath : waitPath;
-    target.moveTo(pts[0], pts[1]);
-    for (let i = 2; i < pts.length; i += 2) target.lineTo(pts[i], pts[i + 1]);
+    const t = ready ? todoPath : waitPath;
+    t.moveTo(pts[0], pts[1]);
+    for (let i = 2; i < pts.length; i += 2) t.lineTo(pts[i], pts[i + 1]);
     if (ready) todoPts.push(pts);
   }
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.strokeStyle = C.panel; ctx.lineWidth = 9; ctx.stroke(todoPath);
-  ctx.strokeStyle = C.accent; ctx.lineWidth = 5.5; ctx.stroke(todoPath);
+  ctx.strokeStyle = C.panel; ctx.lineWidth = 8.5; ctx.stroke(todoPath);
+  ctx.strokeStyle = C.accent; ctx.lineWidth = 5; ctx.stroke(todoPath);
   ctx.setLineDash([4, 6]); ctx.lineWidth = 3; ctx.stroke(waitPath); ctx.setLineDash([]);
-  // flechas de sentido
-  ctx.strokeStyle = C.accentInk; ctx.lineWidth = 2;
+  ctx.strokeStyle = C.accentInk; ctx.lineWidth = 1.8;           // flechas de sentido
   todoPts.forEach(pts => {
     let acc = 40;
     for (let i = 0; i + 3 < pts.length; i += 2) {
@@ -801,43 +958,37 @@ function drawRoute() {
 }
 
 function drawMarkers() {
-  const nx = nextStop();
-  const placedStops = sequence.slice();
+  const p = pendingSeq(), nx = p[0];
   const draw1 = (s, isNext) => {
     const x = toSX(s.x), y = toSY(s.y);
     if (x < -30 || y < -30 || x > W + 30 || y > H + 30) return;
-    const R = isNext ? 19 : 15;
+    const R = isNext ? 18 : 13;
     if (s.id === selectedId) {
-      ctx.beginPath(); ctx.arc(x, y, R + 8, 0, 2 * Math.PI);
-      ctx.fillStyle = C.accent; ctx.globalAlpha = 0.25; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(x, y, R + 9, 0, 2 * Math.PI);
+      ctx.fillStyle = C.accent; ctx.globalAlpha = 0.22; ctx.fill(); ctx.globalAlpha = 1;
     }
-    if (s.approx && !s.delivered) {
-      ctx.beginPath(); ctx.arc(x, y, R + 4, 0, 2 * Math.PI);
-      ctx.setLineDash([3, 3]); ctx.strokeStyle = C.warn; ctx.lineWidth = 2.5; ctx.stroke(); ctx.setLineDash([]);
+    if (s.approx) {
+      ctx.beginPath(); ctx.arc(x, y, R + 4.5, 0, 2 * Math.PI);
+      ctx.setLineDash([3, 3]); ctx.strokeStyle = C.warn; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
     }
+    if (isNext) { ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2; }
     ctx.beginPath(); ctx.arc(x, y, R, 0, 2 * Math.PI);
-    ctx.fillStyle = s.delivered ? C.ok : isNext ? C.ink : C.accent;
-    ctx.fill();
-    ctx.lineWidth = isNext ? 4 : 2.5; ctx.strokeStyle = isNext ? C.accent : C.panel; ctx.stroke();
-    ctx.fillStyle = s.delivered ? C.panel : isNext ? C.panel : C.accentInk;
+    ctx.fillStyle = isNext ? C.accent : C.panel; ctx.fill();
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    ctx.lineWidth = isNext ? 3 : 2.5; ctx.strokeStyle = isNext ? C.panel : C.accent; ctx.stroke();
+    const t = String(s.order);
+    ctx.fillStyle = isNext ? C.accentInk : C.accent;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (s.delivered) {
-      ctx.strokeStyle = C.panel; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(x - 6, y + 0.5); ctx.lineTo(x - 1.5, y + 5); ctx.lineTo(x + 6.5, y - 4.5); ctx.stroke();
-    } else {
-      const t = String(s.order);
-      ctx.font = '700 ' + (isNext ? 17 : t.length > 2 ? 12 : 14) + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      ctx.fillText(t, x, y + 1);
-    }
+    ctx.font = '700 ' + (isNext ? 16 : t.length > 2 ? 10.5 : 12.5) + 'px ' + FONT;
+    ctx.fillText(t, x, y + 0.5);
   };
-  placedStops.filter(s => !s.delivered && s !== nx).reverse().forEach(s => draw1(s, false));
+  p.slice(1).reverse().forEach(s => draw1(s, false));
   if (nx) draw1(nx, true);
 }
 
 function hitStop(x, y) {
   let best = null, bd = 26;
-  sequence.forEach(s => {
-    if (s.delivered) return;
+  pendingSeq().forEach(s => {
     const d = Math.hypot(toSX(s.x) - x, toSY(s.y) - y);
     if (d < bd) { bd = d; best = s; }
   });
@@ -863,7 +1014,8 @@ function startGps(center) {
       if (gpsCenter) flash('Estás fuera de Lleida: tu posición no se usa para el recorrido.', 'warn');
       gpsCenter = false;
     } else if (gpsCenter) { centerOn(gps); gpsCenter = false; }
-    renderAll();
+    // Sólo el mapa: la lista no se rehace con cada posición (así no se pierden toques).
+    updateFromHere(); updateGpsLeg(); requestDraw();
   }, err => {
     if (err.code === 1) {
       flash('La ubicación no está permitida. Actívala para esta página en los ajustes de Chrome.', 'warn');
@@ -875,7 +1027,7 @@ function stopGps() {
   if (gpsWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(gpsWatch);
   gpsWatch = null; gps = null; gpsLeg = null;
   $('#locBtn').classList.remove('on');
-  renderAll();
+  updateFromHere(); requestDraw();
 }
 // Si ya dio permiso otro día, se activa sola sin preguntar.
 function autoGps() {
@@ -902,7 +1054,7 @@ function drawGps() {
   }
   const x = toSX(gps.x), y = toSY(gps.y);
   if (x < -150 || y < -150 || x > W + 150 || y > H + 150) return;
-  const r = Math.min(gps.acc * view.s, 150);
+  const r = Math.min(gps.acc * view2d.s, 150);
   if (r > 12) {
     ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI);
     ctx.fillStyle = C.gps; ctx.globalAlpha = 0.14; ctx.fill(); ctx.globalAlpha = 1;
@@ -917,47 +1069,47 @@ function orderFromHere() {
   forget(-1);
   afterChange(true);
   const n = nextStop();
-  flash(n ? 'Ordenado desde donde estás. Empieza por la ' + n.order + ': ' + label(n) : 'Ordenado.', 'ok');
+  toast(n ? 'Ordenado desde donde estás. Empieza por: ' + label(n) : 'Ordenado.');
   fitAll();
 }
 
 // ---------------------------------------------------------------- mover y ampliar
 const SMIN = 0.03, SMAX = 6;
 function zoomAt(px, py, f) {
-  const wx = view.cx + (px - W / 2) / view.s, wy = view.cy - (py - H / 2) / view.s;
-  view.s = Math.min(SMAX, Math.max(SMIN, view.s * f));
-  view.cx = wx - (px - W / 2) / view.s; view.cy = wy + (py - H / 2) / view.s;
+  const wx = view2d.cx + (px - W / 2) / view2d.s, wy = view2d.cy - (py - H / 2) / view2d.s;
+  view2d.s = Math.min(SMAX, Math.max(SMIN, view2d.s * f));
+  view2d.cx = wx - (px - W / 2) / view2d.s; view2d.cy = wy + (py - H / 2) / view2d.s;
   requestDraw();
 }
 function visibleBox() {
-  const top = $('#next').hidden ? 70 : $('#next').getBoundingClientRect().bottom + 6;
+  const top = $('.float-top').getBoundingClientRect().bottom + 6;
   const bottom = Math.max(top + 120, H - sheetH);
   return { top, bottom };
 }
 function fitTo(pts) {
-  if (!pts.length) return;
+  if (!pts.length || !W) return;
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   pts.forEach(p => { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); });
   const { top, bottom } = visibleBox();
-  const pad = 44;
-  const s = Math.min((W - 2 * pad) / Math.max(x1 - x0, 1), (bottom - top - 2 * pad) / Math.max(y1 - y0, 1), 1.6);
-  view.s = Math.max(SMIN, s);
-  view.cx = (x0 + x1) / 2;
-  view.cy = (y0 + y1) / 2 - (H / 2 - (top + bottom) / 2) / view.s;
+  const pad = 40;
+  const s = Math.min((W - 2 * pad - 50) / Math.max(x1 - x0, 1), (bottom - top - 2 * pad) / Math.max(y1 - y0, 1), 1.6);
+  view2d.s = Math.max(SMIN, s);
+  view2d.cx = (x0 + x1) / 2;
+  view2d.cy = (y0 + y1) / 2 - (H / 2 - (top + bottom) / 2) / view2d.s;
   requestDraw();
 }
 function fitAll() {
-  let pts = stops.filter(s => s.status === 'ok' && !s.delivered);
+  let pts = pendingSeq();
   if (!pts.length) pts = stops.filter(s => s.status === 'ok');
   if (gps && inLleida(gps.x, gps.y) && pts.length) pts = pts.concat([gps]);
   if (pts.length) fitTo(pts);
-  else { view.s = Math.max(SMIN, W / 2600); view.cx = 0; view.cy = 0; requestDraw(); }
+  else { view2d.s = Math.max(SMIN, (W || 400) / 2600); view2d.cx = 0; view2d.cy = 0; requestDraw(); }
 }
 function centerOn(s) {
   const { top, bottom } = visibleBox();
-  if (view.s < 0.9) view.s = 1.1;
-  view.cx = s.x;
-  view.cy = s.y - (H / 2 - (top + bottom) / 2) / view.s;
+  if (view2d.s < 0.9) view2d.s = 1.1;
+  view2d.cx = s.x;
+  view2d.cy = s.y - (H / 2 - (top + bottom) / 2) / view2d.s;
   requestDraw();
 }
 
@@ -973,7 +1125,7 @@ cv.addEventListener('pointermove', e => {
   if (!prev) return;
   const cur = { x: e.clientX, y: e.clientY };
   if (ptrs.size === 1) {
-    view.cx -= (cur.x - prev.x) / view.s; view.cy += (cur.y - prev.y) / view.s;
+    view2d.cx -= (cur.x - prev.x) / view2d.s; view2d.cy += (cur.y - prev.y) / view2d.s;
     if (tap && Math.hypot(cur.x - tap.x, cur.y - tap.y) > 8) tap.moved = true;
   } else if (ptrs.size === 2) {
     let other = null;
@@ -981,7 +1133,7 @@ cv.addEventListener('pointermove', e => {
     const d0 = Math.hypot(prev.x - other.x, prev.y - other.y), d1 = Math.hypot(cur.x - other.x, cur.y - other.y);
     const m0x = (prev.x + other.x) / 2, m0y = (prev.y + other.y) / 2, m1x = (cur.x + other.x) / 2, m1y = (cur.y + other.y) / 2;
     if (d0 > 0) zoomAt(m0x, m0y, d1 / d0);
-    view.cx -= (m1x - m0x) / view.s; view.cy += (m1y - m0y) / view.s;
+    view2d.cx -= (m1x - m0x) / view2d.s; view2d.cy += (m1y - m0y) / view2d.s;
   }
   ptrs.set(e.pointerId, cur);
   requestDraw();
@@ -998,8 +1150,8 @@ const endPtr = e => {
       const s = hitStop(tap.x, tap.y);
       if (s) {
         select(s, false);
-        const row = document.querySelector('.stop[data-id="' + s.id + '"]');
         if (sheetSize === 'min') setSheet('mid');
+        const row = document.querySelector('.stop[data-id="' + s.id + '"]');
         if (row) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
     }
@@ -1010,21 +1162,24 @@ cv.addEventListener('pointerup', endPtr);
 cv.addEventListener('pointercancel', endPtr);
 cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
 
-// ---------------------------------------------------------------- hoja inferior (lista)
+// ---------------------------------------------------------------- hoja inferior (ruta)
 const sheet = $('#sheet');
 let sheetSize = 'mid', sheetH = 0;
 function sheetHeights() {
   const head = $('#sheetHead').offsetHeight;
   const inset = parseFloat(getComputedStyle(sheet).paddingBottom) || 0;
-  const min = head + inset + 6;
-  return { min, mid: Math.max(min, Math.round(H * 0.5)), max: Math.max(min, Math.round(H * 0.9)) };
+  const min = head + inset + 4;
+  return { min, mid: Math.max(min, Math.round(H * 0.48)), max: Math.max(min, Math.round(H * 0.9)) };
 }
 function layoutSheet(px) {
+  if (view !== 'route' || !H) return;
   const hs = sheetHeights();
   sheetH = px != null ? Math.min(Math.max(px, hs.min), hs.max) : hs[sheetSize];
   sheet.style.height = sheetH + 'px';
   document.documentElement.style.setProperty('--sheet-h', sheetH + 'px');
+  $('#viewRoute').dataset.sheet = px != null ? 'drag' : sheetSize;
   $('#grip').setAttribute('aria-label', sheetSize === 'max' ? 'Ver más mapa' : 'Ver más lista');
+  placeToast();
 }
 function setSheet(size) { sheetSize = size; layoutSheet(); }
 (function gripDrag() {
@@ -1055,39 +1210,48 @@ function setSheet(size) { sheetSize = size; layoutSheet(); }
 
 // ================================================================ arranque
 function bindUI() {
-  $('#addForm').addEventListener('submit', e => {
+  const addFrom = inp => e => {
     e.preventDefault();
-    const inp = $('#addr');
     const v = inp.value;
     if (!v.trim()) { inp.focus(); return; }
-    if (addText(v)) inp.value = '';
-  });
-  $('#addr').addEventListener('paste', e => {
+    if (addText(v).length) inp.value = '';
+  };
+  const pasteInto = e => {
     const t = (e.clipboardData && e.clipboardData.getData('text')) || '';
-    if (/\n/.test(t.trim())) { e.preventDefault(); addText(t); fitAll(); }
-  });
-  $('#mic').addEventListener('click', micClick);
-  $('#pasteBtn').addEventListener('click', openPaste);
-  $('#newBtn').addEventListener('click', openNewList);
-  $('#helpBtn').addEventListener('click', openHelp);
-  $('#zin').addEventListener('click', () => zoomAt(W / 2, (visibleBox().top + visibleBox().bottom) / 2, 1.6));
-  $('#zout').addEventListener('click', () => zoomAt(W / 2, (visibleBox().top + visibleBox().bottom) / 2, 1 / 1.6));
+    if (/\n/.test(t.trim())) { e.preventDefault(); addText(t); }
+  };
+  $('#addForm').addEventListener('submit', addFrom($('#addr')));
+  $('#revForm').addEventListener('submit', addFrom($('#revAddr')));
+  $('#addr').addEventListener('paste', pasteInto);
+  $('#revAddr').addEventListener('paste', pasteInto);
+  mics().forEach(m => m.addEventListener('click', micClick));
+  $('#finishBtn').addEventListener('click', openReview);
+  $('#moreBtn').addEventListener('click', openMore);
+  $('#exampleBtn').addEventListener('click', loadExample);
+  $('#doneChipL').addEventListener('click', openDelivered);
+  $('#doneCount').addEventListener('click', openDelivered);
+  $('#revClose').addEventListener('click', closeReview);
+  $('#goRoute').addEventListener('click', goRoute);
+  $('#backBtn').addEventListener('click', goList);
+  $('#allDoneBack').addEventListener('click', goList);
+  $('#allDoneNew').addEventListener('click', openNewList);
+  const mid = () => { const b = visibleBox(); return (b.top + b.bottom) / 2; };
+  $('#zin').addEventListener('click', () => zoomAt(W / 2, mid(), 1.6));
+  $('#zout').addEventListener('click', () => zoomAt(W / 2, mid(), 1 / 1.6));
   $('#fit').addEventListener('click', fitAll);
   $('#locBtn').addEventListener('click', () => startGps(true));
   $('#fromHere').addEventListener('click', orderFromHere);
-  $('#doneCount').addEventListener('click', openDelivered);
   $('#nextDone').addEventListener('click', () => { const n = nextStop(); if (n) toggleDelivered(n); });
   $('#nextInfo').addEventListener('click', () => { const n = nextStop(); if (n) select(n, true); });
-  $('#startMine').addEventListener('click', () => {
-    stops = []; example = false; sequence = []; startPoint = null; distCache.clear(); legCache.clear();
-    afterChange(true); fitAll();
-    setSheet('mid');
-    $('#addr').focus();
-  });
   $('#undo').addEventListener('click', () => { const f = undoFn; $('#toast').hidden = true; undoFn = null; if (f) f(); });
   $('#modal').addEventListener('click', e => { if (e.target === $('#modal')) closeModal(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) closeModal(); });
+  $('#review').addEventListener('click', e => { if (e.target === $('#review')) closeReview(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (!$('#modal').hidden) closeModal(); else if (!$('#review').hidden) closeReview();
+  });
   new ResizeObserver(resize).observe(cv);
+  new ResizeObserver(placeToast).observe($('#dock'));
   const mq = window.matchMedia('(prefers-color-scheme: dark)');
   const recolor = () => { readColors(); requestDraw(); };
   if (mq.addEventListener) mq.addEventListener('change', recolor);
@@ -1098,7 +1262,6 @@ function bindUI() {
 async function init() {
   readColors();
   bindUI();
-  resize();
   setupDictation();
   let data;
   try {
@@ -1112,12 +1275,14 @@ async function init() {
   M = new Core.Model(data);
   buildPaths();
   buildLabels();
-  if (!restore()) loadExample();
-  computeRoute();
-  renderAll();
-  layoutSheet();
-  fitAll();
+  restore();
   $('#loading').hidden = true;
+  if (view === 'route' && stops.some(s => s.status === 'ok' && !s.delivered)) {
+    computeRoute();
+    showView('route');
+    setSheet('mid');
+    fitAll();
+  } else showView('list');
   autoGps();
 }
 init();

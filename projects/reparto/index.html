@@ -2,356 +2,456 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Ruta de reparto</title>
 <meta name="description" content="Direcciones de reparto en Lleida por voz o texto, en el orden más corto a pie.">
-<meta name="theme-color" content="#C23A0C">
+<meta name="theme-color" content="#F3F4F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1116" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style>
 <style>
-/* Layout: mapa de Lleida a sangre; la lista vive en una hoja inferior anclada y la próxima entrega
-   flota arriba como un albarán. Todo pensado para leerse al sol y pulsarse con el pulgar. */
+/* Dos pasos. 1) Direcciones: lista a pantalla completa y, abajo, «Hablar», la casilla y «Lista terminada».
+   2) Ruta: mapa con la siguiente entrega arriba y la lista en orden en una hoja inferior.
+   Fuente Inter (OFL), servida con la app: sin peticiones a terceros. */
+@font-face {
+  font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("fonts/inter-latin.woff2") format("woff2");
+}
 :root {
-  --bg: #F4F3EF; --panel: #FFFFFF; --ink: #1B2430; --muted: #5B636C; --line: #D9D6CE;
-  --accent: #C23A0C; --accent-ink: #FFFFFF; --accent-soft: #FCE6DB;
-  --ok: #1D7A4C; --ok-ink: #FFFFFF; --ok-soft: #DDF1E5;
-  --warn: #9A5800; --warn-soft: #FFF0CF; --bad: #B42318; --bad-soft: #FDE4E1;
-  --scrim: rgba(20, 24, 30, .45); --shadow: 0 6px 24px rgba(20, 24, 30, .18);
-  --m-land: #ECEAE3; --m-road: #FFFFFF; --m-main: #FFE3A0; --m-ped: #F7F2E8; --m-casing: #C9C4B8;
-  --m-foot: #ADA595; --m-track: #C0AE8C; --m-water: #A9CCE3; --m-park: #CDE3C0; --m-rail: #8C877E;
-  --m-label: #2B2925; --m-halo: #FFFFFF; --m-done: #98A19E;
-  --gps: #1A6FE0;
-  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --fs: 18px; --tap: 56px; --r: 14px;
+  --bg: #F3F4F6; --panel: #FFFFFF; --ink: #111827; --ink-2: #374151; --muted: #6B7280; --line: #E5E7EB;
+  --accent: #C2410C; --accent-ink: #FFFFFF; --accent-soft: #FFF1E8;
+  --nav: #1D4ED8; --nav-ink: #FFFFFF; --nav-soft: #E8EEFE;
+  --ok: #15803D; --ok-ink: #FFFFFF; --ok-soft: #E6F4EA;
+  --warn: #A15C07; --warn-soft: #FEF5DC; --bad: #B91C1C; --bad-soft: #FDECEC;
+  --scrim: rgba(17, 24, 39, .45);
+  --shadow-1: 0 1px 2px rgba(17, 24, 39, .06), 0 1px 4px rgba(17, 24, 39, .06);
+  --shadow-2: 0 10px 30px rgba(17, 24, 39, .16);
+  --m-land: #F0EEE9; --m-road: #FFFFFF; --m-main: #FCE9BC; --m-ped: #F7F3EA; --m-casing: #D9D4CA;
+  --m-foot: #BDB5A6; --m-track: #CDBFA2; --m-water: #B7D5EA; --m-park: #D6E9CB; --m-rail: #A19C93;
+  --m-label: #3D3B37; --m-halo: #FFFFFF; --gps: #2563EB;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --r: 16px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0F1419; --panel: #1A2029; --ink: #EEF1F4; --muted: #A3ADB7; --line: #313B47;
-    --accent: #FF7447; --accent-ink: #1C0C05; --accent-soft: #3B2219;
-    --ok: #4CC38A; --ok-ink: #0B1F14; --ok-soft: #15301F;
-    --warn: #F1B54E; --warn-soft: #382B10; --bad: #FF7B6F; --bad-soft: #3B1A17;
-    --scrim: rgba(0, 0, 0, .6); --shadow: 0 6px 24px rgba(0, 0, 0, .5);
-    --m-land: #151A20; --m-road: #3A434E; --m-main: #6C5C33; --m-ped: #2D333B; --m-casing: #0D1115;
-    --m-foot: #4E5763; --m-track: #57503F; --m-water: #1C3A51; --m-park: #1D3225; --m-rail: #6A6F76;
-    --m-label: #DDE3E9; --m-halo: #10151A; --m-done: #5A636C; --gps: #7DB0FF;
+    --bg: #0E1116; --panel: #181C23; --ink: #F3F4F6; --ink-2: #D1D5DB; --muted: #9CA3AF; --line: #2B313A;
+    --accent: #FB8550; --accent-ink: #1C0C05; --accent-soft: #33221A;
+    --nav: #8AB4FF; --nav-ink: #0B1530; --nav-soft: #1B2540;
+    --ok: #5BD08F; --ok-ink: #0B1F14; --ok-soft: #15301F;
+    --warn: #F1B54E; --warn-soft: #352910; --bad: #FF8A80; --bad-soft: #3A1B18;
+    --scrim: rgba(0, 0, 0, .6); --shadow-1: 0 1px 3px rgba(0, 0, 0, .5); --shadow-2: 0 10px 30px rgba(0, 0, 0, .55);
+    --m-land: #14181D; --m-road: #39414B; --m-main: #6A5B35; --m-ped: #2B3138; --m-casing: #0C0F13;
+    --m-foot: #4B5460; --m-track: #554E3E; --m-water: #1B3A50; --m-park: #1B3023; --m-rail: #676C73;
+    --m-label: #DCE2E8; --m-halo: #101418; --gps: #7DB0FF;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0F1419; --panel: #1A2029; --ink: #EEF1F4; --muted: #A3ADB7; --line: #313B47;
-  --accent: #FF7447; --accent-ink: #1C0C05; --accent-soft: #3B2219;
-  --ok: #4CC38A; --ok-ink: #0B1F14; --ok-soft: #15301F;
-  --warn: #F1B54E; --warn-soft: #382B10; --bad: #FF7B6F; --bad-soft: #3B1A17;
-  --scrim: rgba(0, 0, 0, .6); --shadow: 0 6px 24px rgba(0, 0, 0, .5);
-  --m-land: #151A20; --m-road: #3A434E; --m-main: #6C5C33; --m-ped: #2D333B; --m-casing: #0D1115;
-  --m-foot: #4E5763; --m-track: #57503F; --m-water: #1C3A51; --m-park: #1D3225; --m-rail: #6A6F76;
-  --m-label: #DDE3E9; --m-halo: #10151A; --m-done: #5A636C; --gps: #7DB0FF;
+  --bg: #0E1116; --panel: #181C23; --ink: #F3F4F6; --ink-2: #D1D5DB; --muted: #9CA3AF; --line: #2B313A;
+  --accent: #FB8550; --accent-ink: #1C0C05; --accent-soft: #33221A;
+  --nav: #8AB4FF; --nav-ink: #0B1530; --nav-soft: #1B2540;
+  --ok: #5BD08F; --ok-ink: #0B1F14; --ok-soft: #15301F;
+  --warn: #F1B54E; --warn-soft: #352910; --bad: #FF8A80; --bad-soft: #3A1B18;
+  --scrim: rgba(0, 0, 0, .6); --shadow-1: 0 1px 3px rgba(0, 0, 0, .5); --shadow-2: 0 10px 30px rgba(0, 0, 0, .55);
+  --m-land: #14181D; --m-road: #39414B; --m-main: #6A5B35; --m-ped: #2B3138; --m-casing: #0C0F13;
+  --m-foot: #4B5460; --m-track: #554E3E; --m-water: #1B3A50; --m-park: #1B3023; --m-rail: #676C73;
+  --m-label: #DCE2E8; --m-halo: #101418; --gps: #7DB0FF;
   color-scheme: dark;
 }
-html, body { height: 100%; }
+[hidden] { display: none !important; }
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: 18px; height: 100%; }
 body {
-  background: var(--bg); color: var(--ink); font-family: var(--font); font-size: var(--fs); line-height: 1.35;
-  overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent;
+  height: 100%; margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 1rem;
+  line-height: 1.4; overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
 }
 button, input, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; border: 0; background: none; touch-action: manipulation; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.ico { width: 26px; height: 26px; flex: none; }
+button { cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--nav); outline-offset: 2px; }
+.ico { width: 24px; height: 24px; flex: none; display: block; }
+strong { font-weight: 650; }
 
-#map { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; background: var(--m-land); }
+/* ---- botones */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 0 18px;
+  border-radius: 14px; font-weight: 600; font-size: 1rem; line-height: 1.2; text-align: center; text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.btn:disabled { opacity: .4; cursor: default; }
+.btn-primary { background: var(--ink); color: var(--panel); }
+.btn-accent { background: var(--accent); color: var(--accent-ink); }
+.btn-nav { background: var(--nav); color: var(--nav-ink); }
+.btn-ok { background: var(--ok); color: var(--ok-ink); }
+.btn-tonal { background: var(--bg); color: var(--ink); }
+.btn-quiet { color: var(--muted); }
+.btn.danger { color: var(--bad); }
+.btn.wide { width: 100%; }
+.btn.sm { min-height: 46px; padding: 0 14px; font-size: .92rem; }
+.icon-btn {
+  flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
+  background: var(--panel); color: var(--ink-2); box-shadow: var(--shadow-1);
+}
+.chip-done {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 10px;
+  border-radius: 20px; background: var(--ok-soft); color: var(--ok); font-weight: 600; font-size: .85rem;
+}
+.chip-done .ico { width: 18px; height: 18px; }
+.mic .i-stop, .mic.on .i-mic { display: none; }
+.mic.on .i-stop { display: block; }
+.mic.on { background: var(--bad); color: #fff; animation: pulse 1.3s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 var(--bad-soft); } 50% { box-shadow: 0 0 0 8px var(--bad-soft); } }
+@media (prefers-reduced-motion: reduce) { .mic.on, .entry.fresh { animation: none; } .sheet { transition: none; } }
 
-/* ---- tarjeta de la próxima entrega */
-.float-top {
-  position: fixed; z-index: 5;
-  top: calc(env(safe-area-inset-top, 0px) + 10px);
-  left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
-  max-width: 560px; margin: 0 auto;
-}
-.next {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch;
-  background: var(--panel); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden;
-}
-.next-info { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; min-width: 0; padding: 0; }
-.next-num {
-  display: grid; place-items: center; min-width: 62px; padding: 0 10px;
-  background: var(--ink); color: var(--panel); font-size: 1.9rem; font-weight: 700; font-variant-numeric: tabular-nums;
-}
-.next-txt { min-width: 0; padding: 10px 12px; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
-.next-k { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
-.next-addr { font-size: 1.12rem; font-weight: 700; overflow-wrap: anywhere; }
-.next-note { font-size: .85rem; color: var(--warn); }
-.btn-done {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  min-width: 92px; padding: 8px 10px; background: var(--ok); color: var(--ok-ink); font-weight: 700; font-size: .95rem;
-}
-.btn-done .ico { width: 30px; height: 30px; }
-.next-nav {
-  grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 10px;
-  min-height: 54px; padding: 8px 14px; border-top: 1px solid var(--line);
-  color: var(--accent); font-weight: 700; font-size: 1.08rem; text-decoration: none;
-}
-.next-nav small { color: var(--muted); font-weight: 400; font-size: .85rem; }
-.next-nav .ico { width: 24px; height: 24px; }
-.example-bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px;
-  background: var(--panel); border-radius: var(--r); box-shadow: var(--shadow);
-}
-.example-bar p { margin: 0; flex: 1 1 200px; min-width: 0; }
-.example-bar strong { color: var(--accent); }
-
-/* ---- controles del mapa */
-.mapctl {
-  position: fixed; z-index: 4; display: flex; flex-direction: column; gap: 8px;
-  right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(var(--sheet-h, 50vh) + 12px);
-}
-.mapctl button {
-  width: 52px; height: 52px; border-radius: 12px; background: var(--panel); box-shadow: var(--shadow);
-  display: grid; place-items: center; font-size: 1.7rem; font-weight: 700; line-height: 1;
-}
-.mapctl .ico { width: 28px; height: 28px; }
-.mapctl #locBtn.on { color: var(--gps); }
-
-/* ---- hoja inferior */
-.sheet {
-  position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; height: 50vh;
-  display: flex; flex-direction: column; background: var(--panel); color: var(--ink);
-  border-radius: 20px 20px 0 0; box-shadow: 0 -6px 24px rgba(20, 24, 30, .16);
-  padding-bottom: env(safe-area-inset-bottom, 0px); transition: height .22s ease;
-}
-.sheet.dragging { transition: none; }
-.sheet-head {
-  flex: none; display: flex; flex-direction: column; gap: 10px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 0 12px;
-}
-.grip { height: 30px; display: grid; place-items: center; touch-action: none; margin: 0 -16px; }
-.grip span { width: 56px; height: 6px; border-radius: 3px; background: var(--line); }
-.summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: -6px; }
-.sum-main { font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
-.sum-warn { font-weight: 700; color: var(--warn); }
-.sum-done {
-  min-height: 40px; padding: 4px 14px; border-radius: 20px;
-  background: var(--ok-soft); color: var(--ok); font-weight: 700; font-size: .95rem;
-}
-.add { display: flex; gap: 8px; align-items: stretch; }
-.mic {
-  flex: none; width: 60px; height: 60px; border-radius: 50%; background: var(--accent); color: var(--accent-ink);
-  display: grid; place-items: center;
-}
-.mic .ico { width: 30px; height: 30px; }
-.mic.on { background: var(--bad); animation: pulse 1.2s ease-in-out infinite; }
-@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 var(--bad-soft); } 50% { box-shadow: 0 0 0 9px var(--bad-soft); } }
-@media (prefers-reduced-motion: reduce) { .mic.on { animation: none; } .sheet { transition: none; } }
+/* ---- campos y mensajes */
 .field {
-  width: 100%; min-width: 0; min-height: 60px; padding: 10px 14px; font-size: 1.15rem;
-  background: var(--bg); border: 2px solid var(--line); border-radius: 12px;
+  flex: 1; width: 100%; min-width: 0; height: 56px; padding: 0 16px; font-size: 1rem;
+  background: var(--bg); border: 1.5px solid transparent; border-radius: 14px; box-sizing: border-box;
 }
-.field:focus { border-color: var(--accent); outline: none; }
-textarea.field { min-height: 180px; resize: vertical; line-height: 1.5; }
-.add .field { flex: 1; }
-.btn-add {
-  flex: none; min-width: 96px; height: 60px; padding: 0 16px; border-radius: 12px;
-  background: var(--ink); color: var(--panel); font-weight: 700; font-size: 1.1rem;
-}
-.hear { display: flex; gap: 8px; align-items: center; color: var(--bad); font-weight: 700; }
-.hear .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--bad); flex: none; }
-.hear span:last-child { color: var(--ink); font-weight: 400; overflow-wrap: anywhere; }
-.kbd-hint { margin: 0; font-size: .9rem; color: var(--muted); }
-.msg { margin: 0; padding: 10px 12px; border-radius: 10px; font-weight: 700; background: var(--bg); overflow-wrap: anywhere; }
+.field::placeholder { color: var(--muted); opacity: 1; }
+.field:focus { outline: none; border-color: var(--accent); background: var(--panel); }
+textarea.field { height: auto; min-height: 190px; padding: 12px 16px; resize: vertical; line-height: 1.5; border-color: var(--line); }
+.add-row { display: flex; gap: 8px; align-items: center; }
+.hear { display: flex; gap: 8px; align-items: center; font-size: .92rem; color: var(--bad); font-weight: 600; min-width: 0; }
+.hear .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); flex: none; }
+.hear-txt { color: var(--ink-2); font-weight: 400; overflow-wrap: anywhere; min-width: 0; }
+.msg { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: .92rem; font-weight: 500; background: var(--bg); overflow-wrap: anywhere; }
 .msg.ok { background: var(--ok-soft); color: var(--ok); }
 .msg.warn { background: var(--warn-soft); color: var(--warn); }
 .msg.bad { background: var(--bad-soft); color: var(--bad); }
+.hint { margin: 0; font-size: .85rem; color: var(--muted); }
+.tag { display: inline-block; font-size: .75rem; font-weight: 600; border-radius: 6px; padding: 1px 7px; }
+.tag.warn { color: var(--warn); background: var(--warn-soft); }
 
-.sheet-body {
-  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line);
-  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 10px 24px;
-}
-.tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
-.tool {
-  flex: 1 1 auto; min-height: 48px; padding: 8px 14px; border-radius: 12px; border: 2px solid var(--line);
-  font-weight: 700; font-size: 1rem;
-}
-.tool.danger { color: var(--bad); }
-.empty { color: var(--muted); padding: 18px 4px; margin: 0; }
+/* ---- pantallas */
+.view { position: fixed; inset: 0; display: flex; flex-direction: column; }
+.pad-x { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 
-/* ---- lista */
-.list { list-style: none; margin: 0; padding: 0; }
-.stop {
-  display: grid; grid-template-columns: 52px minmax(0, 1fr) 44px 74px; align-items: center; gap: 4px;
-  min-height: 76px; padding: 8px 0; border-bottom: 1px solid var(--line);
+/* paso 1: direcciones */
+.top { flex: none; display: flex; align-items: center; gap: 10px; padding-top: calc(env(safe-area-inset-top, 0px) + 14px); padding-bottom: 10px; }
+.top-txt { flex: 1; min-width: 0; }
+.top h1 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -.015em; line-height: 1.15; }
+.top-sub { margin: 3px 0 0; color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.top-sub .warn { color: var(--warn); font-weight: 600; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: 4px; padding-bottom: 16px; }
+.entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.entry { background: var(--panel); border-radius: var(--r); box-shadow: var(--shadow-1); }
+.entry.fresh { animation: fresh 1.8s ease-out; }
+@keyframes fresh { 0% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.entry-main {
+  width: 100%; display: grid; grid-template-columns: 34px minmax(0, 1fr) 24px; align-items: center; gap: 12px;
+  min-height: 64px; padding: 10px 12px; text-align: left; border-radius: var(--r);
 }
-.stop.is-next { background: var(--accent-soft); margin: 0 -10px; padding: 8px 10px; border-radius: 12px; border-bottom-color: transparent; }
-.stop.sel { box-shadow: inset 0 0 0 3px var(--accent); border-radius: 12px; }
-.stop .num {
-  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 1.1rem; font-variant-numeric: tabular-nums;
+.entry-n {
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: var(--bg); color: var(--muted); font-size: .8rem; font-weight: 600; font-variant-numeric: tabular-nums;
 }
-.stop.is-next .num { background: var(--ink); color: var(--panel); }
-.stop.done .num { background: var(--ok); color: var(--ok-ink); }
-.stop .body { text-align: left; min-width: 0; padding: 6px 4px; display: flex; flex-direction: column; gap: 3px; min-height: 56px; justify-content: center; }
-.addr { font-weight: 700; font-size: 1.1rem; overflow-wrap: anywhere; }
-.stop.done .addr { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; }
-.sub { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: .88rem; color: var(--muted); }
-.said { overflow-wrap: anywhere; }
-.chip { font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 6px; padding: 1px 7px; }
-.stop .more { width: 44px; height: 56px; display: grid; place-items: center; color: var(--muted); border-radius: 10px; }
-.check {
-  width: 74px; height: 62px; border-radius: 12px; border: 2px solid var(--ok); color: var(--ok);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: .8rem; font-weight: 700;
-}
-.check[aria-pressed="true"] { background: var(--ok); color: var(--ok-ink); }
-.stop.ask { display: block; padding: 12px; margin: 8px 0; border-radius: 12px; border: 0; }
-.stop.amb { background: var(--warn-soft); }
-.stop.nf { background: var(--bad-soft); }
-.ask-q { margin: 0 0 10px; font-size: 1.05rem; overflow-wrap: anywhere; }
+.entry-addr { display: block; font-weight: 600; overflow-wrap: anywhere; line-height: 1.3; }
+.entry-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.entry-more { color: var(--muted); width: 22px; height: 22px; }
+.entry.ask { padding: 12px; box-shadow: none; }
+.entry.amb { background: var(--warn-soft); }
+.entry.nf { background: var(--bad-soft); }
+.ask-head { display: flex; gap: 12px; align-items: flex-start; }
+.entry.ask .entry-n { background: var(--panel); }
+.ask-q { margin: 5px 0 10px; overflow-wrap: anywhere; min-width: 0; }
 .choices { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
 .choice {
-  min-height: var(--tap); padding: 10px 14px; text-align: left; border-radius: 12px;
-  background: var(--panel); border: 2px solid var(--line); font-weight: 700; overflow-wrap: anywhere;
+  min-height: 52px; padding: 10px 14px; text-align: left; border-radius: 12px; background: var(--panel);
+  font-weight: 600; box-shadow: var(--shadow-1); overflow-wrap: anywhere;
 }
 .ask-foot { display: flex; gap: 8px; }
-.ghost { flex: 1; min-height: 50px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel); font-weight: 700; }
-.ghost.danger, .big.danger { color: var(--bad); }
-.done-list { list-style: none; margin: 0; padding: 0; }
-.done-list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.done-list .ghost { flex: none; min-width: 104px; }
-.done-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
-.done-time { font-size: .88rem; color: var(--muted); }
-.foot { margin: 18px 0 0; font-size: .8rem; color: var(--muted); }
+.ask-foot .btn { flex: 1; background: var(--panel); }
+.empty { margin: 8px 0 0; padding: 22px 20px; border-radius: var(--r); background: var(--panel); box-shadow: var(--shadow-1); }
+.empty p { margin: 0 0 10px; color: var(--ink-2); }
+.empty .empty-t { font-size: 1.15rem; font-weight: 650; color: var(--ink); }
+.empty .btn { margin-top: 6px; }
+.dock {
+  flex: none; display: flex; flex-direction: column; gap: 10px; background: var(--panel);
+  padding-top: 12px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  border-radius: 22px 22px 0 0; box-shadow: 0 -6px 22px rgba(17, 24, 39, .08);
+}
+.dock-actions { display: flex; gap: 10px; }
+.dock-actions .btn { flex: 1; min-height: 60px; font-size: 1.05rem; }
+.dock-actions .ico { width: 26px; height: 26px; }
+
+/* paso 2: ruta */
+#map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; background: var(--m-land); }
+.float-top {
+  position: absolute; z-index: 5; top: calc(env(safe-area-inset-top, 0px) + 10px);
+  left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px));
+  max-width: 560px; margin: 0 auto;
+}
+.card { background: var(--panel); border-radius: 20px; box-shadow: var(--shadow-2); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.next-row { display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; }
+.next-num {
+  flex: none; width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: var(--accent-ink); font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.next-txt { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.next-k { font-size: .8rem; color: var(--muted); font-weight: 500; }
+.next-addr { font-size: 1.12rem; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+.next-note { font-size: .82rem; color: var(--warn); }
+.next-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.next-actions .btn { min-height: 54px; padding: 0 10px; }
+.all-done p { margin: 2px 4px; font-size: 1.1rem; font-weight: 650; }
+.mapctl {
+  position: absolute; z-index: 4; display: flex; flex-direction: column; gap: 8px;
+  right: max(10px, env(safe-area-inset-right, 0px)); bottom: calc(var(--sheet-h, 50%) + 12px);
+}
+.mapctl button {
+  width: 48px; height: 48px; border-radius: 14px; background: var(--panel); color: var(--ink-2); box-shadow: var(--shadow-1);
+  display: grid; place-items: center; font-size: 1.5rem; font-weight: 500; line-height: 1;
+}
+.mapctl #locBtn.on { color: var(--gps); }
+.route-view[data-sheet="max"] .mapctl { display: none; }
+.sheet {
+  position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; height: 50%;
+  display: flex; flex-direction: column; background: var(--panel);
+  border-radius: 22px 22px 0 0; box-shadow: 0 -8px 28px rgba(17, 24, 39, .14);
+  padding-bottom: env(safe-area-inset-bottom, 0px); transition: height .22s ease;
+}
+.sheet.dragging { transition: none; }
+.sheet-head { flex: none; padding-bottom: 10px; }
+.grip { width: 100%; height: 26px; display: grid; place-items: center; touch-action: none; }
+.grip span { width: 44px; height: 5px; border-radius: 3px; background: var(--line); }
+.sheet-bar { display: flex; align-items: center; gap: 8px; }
+.btn-back {
+  display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 16px 0 8px; border-radius: 22px;
+  background: var(--bg); font-weight: 600; font-size: .92rem;
+}
+.btn-back .ico { width: 22px; height: 22px; }
+.sheet-bar .grow { flex: 1; }
+.route-sum { margin: 10px 0 0; font-size: .95rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); padding-top: 6px; padding-bottom: 24px; }
+.sheet-body > .msg, .sheet-body > .btn { margin: 8px 0 4px; }
+.route { list-style: none; margin: 0; padding: 0; }
+.stop {
+  display: grid; grid-template-columns: minmax(0, 1fr) 58px 66px; gap: 8px; align-items: center;
+  padding: 8px 0; border-bottom: 1px solid var(--line);
+}
+.stop-main { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 56px; text-align: left; border-radius: 12px; }
+.num {
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: .85rem; font-variant-numeric: tabular-nums;
+}
+.stop.is-next .num { background: var(--accent); color: var(--accent-ink); }
+.stop-addr { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.stop.sel { background: var(--accent-soft); margin: 0 -10px; padding: 8px 10px; border-radius: 14px; border-bottom-color: transparent; }
+.sq {
+  height: 56px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: .72rem; font-weight: 600; text-decoration: none;
+}
+.sq .ico { width: 22px; height: 22px; }
+.sq.nav { background: var(--nav-soft); color: var(--nav); }
+.sq.ok { background: var(--ok-soft); color: var(--ok); }
+.foot { margin: 18px 0 0; font-size: .75rem; color: var(--muted); }
 
 /* ---- ventanas */
-.modal {
-  position: fixed; inset: 0; z-index: 20; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center;
-  padding-top: calc(env(safe-area-inset-top, 0px) + 24px);
+.overlay { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; }
+#review { z-index: 30; }
+#modal { z-index: 40; padding-top: calc(env(safe-area-inset-top, 0px) + 24px); }
+.panel {
+  width: 100%; max-width: 560px; height: calc(100% - env(safe-area-inset-top, 0px) - 14px);
+  display: flex; flex-direction: column; background: var(--bg); border-radius: 22px 22px 0 0; overflow: hidden;
 }
+.panel-head { flex: none; display: flex; align-items: center; gap: 10px; padding-top: 16px; padding-bottom: 8px; }
+.panel-head h2 { flex: 1; margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -.01em; }
+.panel-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 16px; }
+.panel-note { margin: 0 0 12px; color: var(--ink-2); font-size: .95rem; }
+.panel-note .warn { color: var(--warn); font-weight: 600; }
+.panel-foot {
+  flex: none; display: flex; flex-direction: column; gap: 10px; background: var(--panel);
+  padding-top: 12px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); box-shadow: 0 -6px 22px rgba(17, 24, 39, .08);
+}
+.foot-k { margin: 0; font-weight: 600; font-size: .92rem; }
+.mic-round { flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
+.mic-round .ico { width: 26px; height: 26px; }
+.panel-foot .btn-primary { min-height: 60px; font-size: 1.05rem; }
 .dialog {
-  width: 100%; max-width: 560px; max-height: 100%; overflow-y: auto; background: var(--panel);
-  border-radius: 20px 20px 0 0;
+  width: 100%; max-width: 560px; max-height: 100%; overflow-y: auto; background: var(--panel); border-radius: 22px 22px 0 0;
   padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px));
-  padding-block: 18px calc(env(safe-area-inset-bottom, 0px) + 18px);
+  padding-top: 20px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); box-sizing: border-box;
 }
-.dialog h2 { margin: 0 0 12px; font-size: 1.3rem; text-wrap: balance; overflow-wrap: anywhere; }
+.dialog h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
 .dlg-body { display: flex; flex-direction: column; gap: 12px; }
 .dlg-note { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
-.dlg-actions { display: flex; flex-direction: column; gap: 10px; }
-.big {
-  min-height: var(--tap); padding: 10px 16px; border-radius: 12px; border: 2px solid var(--line);
-  background: var(--panel); font-weight: 700; font-size: 1.1rem; text-align: center; overflow-wrap: anywhere;
-}
-.big.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); }
-.big.ghost { border-color: transparent; color: var(--muted); }
-.help p, .help li { margin: 0; }
-.help ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 8px; }
-.help .data-src { font-size: .85rem; color: var(--muted); }
-.share-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-claude-share { --claude-height: 48px; --claude-radius: 12px; --claude-font-family: var(--font); }
-
+.dlg-actions { display: flex; flex-direction: column; gap: 8px; }
+.dlg-actions .btn { width: 100%; }
+.done-list { list-style: none; margin: 0; padding: 0; }
+.done-list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.done-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.done-time { font-size: .85rem; color: var(--muted); }
+.help ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 10px; }
+.help li { color: var(--ink-2); }
+.help .data-src { margin: 0; font-size: .8rem; color: var(--muted); }
 .toast {
-  position: fixed; z-index: 15; left: 50%; transform: translateX(-50%); bottom: calc(var(--sheet-h, 50vh) + 12px);
-  width: min(520px, calc(100% - 24px)); display: flex; align-items: center; gap: 12px;
-  padding: 10px 10px 10px 16px; border-radius: 14px; background: var(--ink); color: var(--panel); box-shadow: var(--shadow);
+  position: fixed; z-index: 50; left: 50%; transform: translateX(-50%); bottom: var(--toast-b, 24px);
+  width: min(520px, calc(100% - 24px)); box-sizing: border-box; display: flex; align-items: center; gap: 12px;
+  padding: 10px 10px 10px 16px; border-radius: 16px; background: var(--ink); color: var(--panel); box-shadow: var(--shadow-2);
+  font-size: .95rem;
 }
 .toast span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.toast button { min-height: 48px; padding: 0 16px; border-radius: 10px; background: var(--panel); color: var(--ink); font-weight: 700; }
-
-.loading {
-  position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--bg);
-  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
-  text-align: center; font-size: 1.15rem; font-weight: 700;
-}
+.toast button { min-height: 46px; padding: 0 16px; border-radius: 12px; background: var(--panel); color: var(--ink); font-weight: 600; }
+.loading { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--bg); text-align: center; font-size: 1.1rem; font-weight: 600; padding: 0 24px; }
 </style>
 
 </head>
 <body>
-<canvas id="map" aria-label="Mapa de Lleida con el recorrido"></canvas>
-
 <div id="loading" class="loading"><p id="loadTxt">Cargando el callejero de Lleida…</p></div>
 
-<div class="float-top">
-  <div id="next" class="next" hidden>
-    <button id="nextInfo" class="next-info" type="button" aria-label="Ver la siguiente entrega en el mapa">
-      <span class="next-num">1</span>
-      <span class="next-txt">
-        <span class="next-k">Siguiente</span>
-        <span class="next-addr"></span>
-        <span class="next-note" hidden></span>
-      </span>
-    </button>
-    <button id="nextDone" class="btn-done" type="button" aria-label="Marcar la siguiente como entregada">
-      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      Entregada
-    </button>
-    <a id="nextNav" class="next-nav" href="https://www.google.com/maps" target="_blank" rel="noopener">
-      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l7 17.4-7-4-7 4z" fill="currentColor"/></svg>
-      Cómo llegar <small>Google Maps</small>
-    </a>
-  </div>
-  <div id="exampleBar" class="example-bar" hidden>
-    <p><strong>Esto es un ejemplo</strong> con 8 direcciones del centro, dichas en castellano.</p>
-    <button id="startMine" class="big primary" type="button">Empezar mi lista</button>
-  </div>
-</div>
-
-<div class="mapctl">
-  <button id="locBtn" type="button" aria-label="Mi posición">
-    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-  </button>
-  <button id="zin" type="button" aria-label="Acercar">+</button>
-  <button id="zout" type="button" aria-label="Alejar">−</button>
-  <button id="fit" type="button" aria-label="Ver todo el recorrido">
-    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  </button>
-</div>
-
-<section id="sheet" class="sheet" aria-label="Lista de direcciones">
-  <div id="sheetHead" class="sheet-head">
-    <button id="grip" class="grip" type="button" aria-label="Ver más lista"><span></span></button>
-    <div id="summary" class="summary" aria-live="polite"><span class="sum-main">Cargando…</span><span class="sum-warn" hidden></span><button id="doneCount" class="sum-done" type="button" hidden>Entregadas: 0</button></div>
-    <form id="addForm" class="add" autocomplete="off">
-      <button id="mic" class="mic" type="button" aria-label="Dictar una dirección" aria-pressed="false" hidden>
-        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-      </button>
-      <input id="addr" class="field" type="text" placeholder="Calle y número" aria-label="Calle y número" enterkeyhint="done" autocapitalize="sentences" spellcheck="false">
-      <button id="addBtn" class="btn-add" type="submit">Añadir</button>
-    </form>
-    <div id="hear" class="hear" hidden aria-live="polite"><span class="dot"></span><span>Escuchando</span><span id="hearTxt"></span></div>
-    <p id="kbdHint" class="kbd-hint">Para dictar, toca la casilla y usa el micrófono del teclado.</p>
-    <p id="msg" class="msg" hidden role="status"></p>
-  </div>
-  <div class="sheet-body">
-    <div class="tools">
-      <button id="fromHere" class="tool" type="button" hidden>Ordenar desde donde estoy</button>
-      <button id="pasteBtn" class="tool" type="button">Pegar una lista</button>
-      <button id="newBtn" class="tool danger" type="button">Lista nueva</button>
-      <button id="helpBtn" class="tool" type="button">Ayuda</button>
+<!-- ============ paso 1: direcciones ============ -->
+<main id="viewList" class="view">
+  <header class="top pad-x">
+    <div class="top-txt">
+      <h1>Direcciones</h1>
+      <p id="listSum" class="top-sub" aria-live="polite">Ninguna todavía</p>
     </div>
-    <p id="empty" class="empty" hidden>No hay direcciones. Pulsa el micrófono y di, por ejemplo, «calle Mayor 25».</p>
-    <ol id="list" class="list"></ol>
-    <p class="foot">Mapa: © colaboradores de OpenStreetMap.</p>
+    <button id="doneChipL" class="chip-done" type="button" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Entregadas: 0</span></button>
+    <button id="moreBtn" class="icon-btn" type="button" aria-label="Más opciones">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.9" fill="currentColor"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/><circle cx="18.5" cy="12" r="1.9" fill="currentColor"/></svg>
+    </button>
+  </header>
+  <div id="listScroll" class="scroll pad-x">
+    <div id="emptyL" class="empty" hidden>
+      <p class="empty-t" id="emptyT">Empieza la lista</p>
+      <p id="emptyP">Pulsa <strong>Hablar</strong> y di la calle y el número, por ejemplo «Mayor 31» o «Blondel 52». No hace falta decir «calle». Puedes decir varias seguidas.</p>
+      <p id="emptyP2">También puedes escribirlas abajo, o pegar una lista desde <strong>···</strong> (arriba a la derecha).</p>
+      <button id="exampleBtn" class="btn btn-tonal" type="button">Probar con un ejemplo</button>
+    </div>
+    <ol id="entries" class="entries"></ol>
   </div>
+  <footer id="dock" class="dock pad-x">
+    <div class="hear" hidden aria-live="polite"><span class="dot"></span><span>Escuchando</span><span class="hear-txt"></span></div>
+    <p id="msg" class="msg" hidden role="status"></p>
+    <form id="addForm" class="add-row" autocomplete="off">
+      <input id="addr" class="field" type="text" placeholder="Escribe calle y número" aria-label="Calle y número" enterkeyhint="done" autocapitalize="sentences" spellcheck="false">
+      <button id="addBtn" class="btn btn-tonal" type="submit">Añadir</button>
+    </form>
+    <div class="dock-actions">
+      <button id="mic" class="btn btn-accent mic" type="button" aria-pressed="false" hidden>
+        <svg class="ico i-mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="ico i-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"/></svg>
+        <span class="lbl">Hablar</span>
+      </button>
+      <button id="finishBtn" class="btn btn-primary" type="button" disabled>Lista terminada</button>
+    </div>
+    <p id="kbdHint" class="hint">Para dictar, toca la casilla y usa el micrófono del teclado.</p>
+  </footer>
+</main>
+
+<!-- ============ paso 2: ruta ============ -->
+<section id="viewRoute" class="view route-view" hidden>
+  <canvas id="map" aria-label="Mapa de Lleida con el recorrido"></canvas>
+  <div class="float-top">
+    <div id="next" class="card">
+      <button id="nextInfo" class="next-row" type="button" aria-label="Ver la siguiente entrega en el mapa">
+        <span class="next-num">1</span>
+        <span class="next-txt">
+          <span id="nextK" class="next-k">Siguiente</span>
+          <span class="next-addr"></span>
+          <span class="next-note" hidden></span>
+        </span>
+      </button>
+      <div class="next-actions">
+        <a id="nextNav" class="btn btn-nav" href="https://www.google.com/maps" target="_blank" rel="noopener">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l7 17.4-7-4-7 4z" fill="currentColor"/></svg>Cómo llegar
+        </a>
+        <button id="nextDone" class="btn btn-ok" type="button">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Entregada
+        </button>
+      </div>
+    </div>
+    <div id="allDone" class="card all-done" hidden>
+      <p id="allDoneTxt">¡Todo entregado!</p>
+      <div class="next-actions">
+        <button id="allDoneBack" class="btn btn-tonal" type="button">Direcciones</button>
+        <button id="allDoneNew" class="btn btn-primary" type="button">Lista nueva</button>
+      </div>
+    </div>
+  </div>
+  <div class="mapctl">
+    <button id="locBtn" type="button" aria-label="Mi posición">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.6" fill="currentColor"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <button id="zin" type="button" aria-label="Acercar">+</button>
+    <button id="zout" type="button" aria-label="Alejar">−</button>
+    <button id="fit" type="button" aria-label="Ver todo el recorrido">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+  <section id="sheet" class="sheet" aria-label="Recorrido en orden">
+    <div id="sheetHead" class="sheet-head pad-x">
+      <button id="grip" class="grip" type="button" aria-label="Ver más lista"><span></span></button>
+      <div class="sheet-bar">
+        <button id="backBtn" class="btn-back" type="button">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Direcciones
+        </button>
+        <span class="grow"></span>
+        <button id="doneCount" class="chip-done" type="button" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Entregadas: 0</span></button>
+      </div>
+      <p id="routeSum" class="route-sum" aria-live="polite"></p>
+    </div>
+    <div class="sheet-body pad-x">
+      <p id="routeWarn" class="msg warn" hidden></p>
+      <button id="fromHere" class="btn btn-tonal wide" type="button" hidden>Ordenar desde donde estoy</button>
+      <ol id="route" class="route"></ol>
+      <p class="foot">Mapa: © colaboradores de OpenStreetMap.</p>
+    </div>
+  </section>
 </section>
+
+<!-- ============ revisar la lista ============ -->
+<div id="review" class="overlay" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="revTitle">
+    <header class="panel-head pad-x">
+      <h2 id="revTitle">Revisa la lista</h2>
+      <button id="revClose" class="icon-btn" type="button" aria-label="Cerrar y seguir añadiendo">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <div id="revScroll" class="panel-body pad-x">
+      <p id="revNote" class="panel-note"></p>
+      <ol id="revList" class="entries"></ol>
+    </div>
+    <footer class="panel-foot pad-x">
+      <p class="foot-k">¿Falta alguna? Añádela aquí:</p>
+      <div class="hear" hidden aria-live="polite"><span class="dot"></span><span>Escuchando</span><span class="hear-txt"></span></div>
+      <p id="revMsg" class="msg" hidden role="status"></p>
+      <form id="revForm" class="add-row" autocomplete="off">
+        <button id="revMic" class="mic-round mic" type="button" aria-pressed="false" aria-label="Dictar una dirección" hidden>
+          <svg class="ico i-mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <svg class="ico i-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"/></svg>
+        </button>
+        <input id="revAddr" class="field" type="text" placeholder="Calle y número" aria-label="Calle y número que falta" enterkeyhint="done" autocapitalize="sentences" spellcheck="false">
+        <button class="btn btn-tonal" type="submit">Añadir</button>
+      </form>
+      <button id="goRoute" class="btn btn-primary wide" type="button">Hacer la ruta</button>
+    </footer>
+  </div>
+</div>
 
 <div id="toast" class="toast" hidden role="status"><span id="toastTxt"></span><button id="undo" type="button">Deshacer</button></div>
 
-<div id="modal" class="modal" hidden>
+<div id="modal" class="overlay" hidden>
   <div id="dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"></div>
 </div>
 
 <template id="helpTpl">
   <ul>
-    <li><strong>Añadir:</strong> pulsa el micrófono y di la calle y el número, por ejemplo «avenida Blondel 52». Puedes decir varias seguidas: cada una se añade sola. También puedes escribirla y pulsar Añadir, o pegar una lista entera.</li>
-    <li><strong>Nombres:</strong> puedes decirlos en castellano o en catalán, con o sin «de». Si hay dudas entre calles parecidas, la lista te pregunta cuál es.</li>
-    <li><strong>Orden:</strong> se calcula andando por las calles y empieza por donde el recorrido sale más corto. Con «Ordenar desde donde estoy» empieza por la más cercana a ti. Lo que añadas después de entregar alguna se ordena desde la última entregada.</li>
-    <li><strong>Cómo llegar:</strong> abre Google Maps a pie hasta la siguiente dirección. En el mapa de aquí, la línea de puntos azul es el camino desde donde estás.</li>
-    <li><strong>Entregar:</strong> al pulsar «Entregar», la dirección sale de la lista y del mapa. Si fue sin querer, pulsa «Deshacer», o búscala en «Entregadas» y pulsa «Devolver».</li>
-    <li><strong>«aprox.»:</strong> ese número no está en el mapa y se sitúa entre los números de al lado de la misma acera.</li>
-    <li>La lista se guarda en este móvil. El micrófono usa el reconocimiento de voz del teléfono.</li>
+    <li><strong>1. Direcciones.</strong> Pulsa <strong>Hablar</strong> y di la calle y el número: «Mayor 31», «Blondel 52», «plaza San Juan 5». No hace falta decir «calle» ni «de», y vale en castellano o en catalán. Puedes decir varias seguidas: cada una se añade sola. También puedes escribirla y pulsar <strong>Añadir</strong>, o pegar una lista entera (botón ···).</li>
+    <li>Si hay dos calles parecidas, la dirección sale en amarillo y te pregunta cuál es. Si no la encuentra, sale en rojo: pulsa <strong>Corregir</strong>. Toca cualquier dirección para corregirla, borrarla o abrirla en Google Maps.</li>
+    <li><strong>2. Revisar.</strong> Al pulsar <strong>Lista terminada</strong> ves todas las direcciones que has dicho o escrito. Compáralas con las cartas; si falta alguna, añádela ahí mismo.</li>
+    <li><strong>3. Ruta.</strong> Pulsa <strong>Hacer la ruta</strong>: las direcciones se ordenan por el camino más corto andando. <strong>Cómo llegar</strong> y los botones <strong>Ir</strong> abren Google Maps a pie hasta esa dirección.</li>
+    <li>Al pulsar <strong>Entregada</strong>, la dirección sale de la lista. Si fue sin querer, pulsa <strong>Deshacer</strong>, o búscala en <strong>Entregadas</strong> y pulsa <strong>Devolver</strong>.</li>
+    <li>¿Más cartas a mitad de reparto? Pulsa <strong>‹ Direcciones</strong>, añádelas y vuelve a hacer la ruta: sigue desde la última entregada.</li>
+    <li><strong>nº aproximado</strong>: ese número no está en el mapa y se sitúa entre los de al lado.</li>
+    <li>La lista se guarda en este móvil.</li>
   </ul>
   <p class="data-src"></p>
-  <div class="share-row"><claude-share></claude-share></div>
 </template>
 
 <script src="core.js"></script>
