@@ -1,9 +1,9 @@
 // Service worker: guarda la app en el móvil para que abra sin conexión.
-// Versión 834330e1ed (cambia en cada build, así el móvil coge la versión nueva).
-const CACHE = 'rutaes-834330e1ed';
+// Versión 83b446d07e (cambia en cada build, así el móvil coge la versión nueva).
+const CACHE = 'rutaes-83b446d07e';
 const OCR = 'rutaes-ocr-c99a607b0f';     // lector de cartas: se guarda la primera vez que se usa la cámara
-const DATA = 'rutaes-data-35f5f2088d';  // callejero de cada ciudad: se guarda la primera vez que se abre
-const FILES = ["./", "index.html", "core.js", "map.js", "scan.js", "app.js", "data/cities.json", "manifest.webmanifest", "fonts/inter-latin.woff2", "icon.svg", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "coruna/", "albacete/", "alicante/", "almeria/", "badajoz/", "barcelona/", "bilbao/", "burgos/", "castello/", "ceuta/", "ciudadreal/", "cuenca/", "caceres/", "cadiz/", "cordoba/", "donostia/", "gijon/", "girona/", "granada/", "guadalajara/", "huelva/", "huesca/", "jaen/", "laspalmas/", "leon/", "lleida/", "logrono/", "lugo/", "madrid/", "melilla/", "murcia/", "malaga/", "ourense/", "oviedo/", "palencia/", "palma/", "pamplona/", "pontevedra/", "salamanca/", "santacruz/", "santander/", "santiago/", "segovia/", "sevilla/", "soria/", "tarragona/", "teruel/", "toledo/", "valladolid/", "valencia/", "vigo/", "vitoria/", "zamora/", "zaragoza/", "avila/"];
+const DATA = 'rutaes-data-21e694ef33';  // callejero de cada ciudad: se guarda la primera vez que se abre
+const FILES = ["./", "index.html", "core.js", "map.js", "scan.js", "app.js", "data/cities.json", "manifest.webmanifest", "fonts/inter-latin.woff2", "icon.svg", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "barcelona/", "lleida/", "madrid/"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
     .then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
