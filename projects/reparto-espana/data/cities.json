@@ -1,0 +1,1012 @@
+[
+ {
+  "id": "coruna",
+  "name": "A Coruña",
+  "file": "coruna.json",
+  "bytes": 1119208,
+  "gzip": 417239,
+  "streets": 1319,
+  "addresses": 20383,
+  "portales": {
+   "file": "coruna-portales.json",
+   "bytes": 93215,
+   "addresses": 3331,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "a coruña",
+   "la coruña",
+   "coruña"
+  ]
+ },
+ {
+  "id": "albacete",
+  "name": "Albacete",
+  "file": "albacete.json",
+  "bytes": 1919089,
+  "gzip": 731812,
+  "streets": 1544,
+  "addresses": 24222,
+  "portales": {
+   "file": "albacete-portales.json",
+   "bytes": 95563,
+   "addresses": 3510,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "albacete"
+  ]
+ },
+ {
+  "id": "alicante",
+  "name": "Alicante",
+  "file": "alicante.json",
+  "bytes": 1554645,
+  "gzip": 573759,
+  "streets": 2419,
+  "addresses": 3850,
+  "portales": {
+   "file": "alicante-portales.json",
+   "bytes": 582836,
+   "addresses": 25470,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "alicante",
+   "alacant"
+  ]
+ },
+ {
+  "id": "almeria",
+  "name": "Almería",
+  "file": "almeria.json",
+  "bytes": 1169459,
+  "gzip": 458042,
+  "streets": 2428,
+  "addresses": 2585,
+  "portales": {
+   "file": "almeria-portales.json",
+   "bytes": 658392,
+   "addresses": 29180,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "almeria"
+  ]
+ },
+ {
+  "id": "badajoz",
+  "name": "Badajoz",
+  "file": "badajoz.json",
+  "bytes": 1575392,
+  "gzip": 609735,
+  "streets": 1529,
+  "addresses": 8861,
+  "portales": {
+   "file": "badajoz-portales.json",
+   "bytes": 421148,
+   "addresses": 18165,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "badajoz"
+  ]
+ },
+ {
+  "id": "barcelona",
+  "name": "Barcelona",
+  "file": "barcelona.json",
+  "bytes": 5066737,
+  "gzip": 1791648,
+  "streets": 4250,
+  "addresses": 116776,
+  "names": [
+   "barcelona"
+  ]
+ },
+ {
+  "id": "bilbao",
+  "name": "Bilbao",
+  "file": "bilbao.json",
+  "bytes": 1045213,
+  "gzip": 384850,
+  "streets": 1086,
+  "addresses": 13122,
+  "portales": {
+   "file": "bilbao-portales.json",
+   "bytes": 26777,
+   "addresses": 459,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "bilbao",
+   "bilbo"
+  ]
+ },
+ {
+  "id": "burgos",
+  "name": "Burgos",
+  "file": "burgos.json",
+  "bytes": 1896819,
+  "gzip": 693240,
+  "streets": 1152,
+  "addresses": 16451,
+  "portales": {
+   "file": "burgos-portales.json",
+   "bytes": 55529,
+   "addresses": 2018,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "burgos"
+  ]
+ },
+ {
+  "id": "castello",
+  "name": "Castelló de la Plana",
+  "file": "castello.json",
+  "bytes": 974245,
+  "gzip": 363188,
+  "streets": 1552,
+  "addresses": 2528,
+  "portales": {
+   "file": "castello-portales.json",
+   "bytes": 633964,
+   "addresses": 28255,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "castello de la plana",
+   "castellon de la plana",
+   "castello",
+   "castellon"
+  ]
+ },
+ {
+  "id": "ceuta",
+  "name": "Ceuta",
+  "file": "ceuta.json",
+  "bytes": 240408,
+  "gzip": 97421,
+  "streets": 507,
+  "addresses": 92,
+  "portales": {
+   "file": "ceuta-portales.json",
+   "bytes": 155467,
+   "addresses": 7023,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "ceuta"
+  ]
+ },
+ {
+  "id": "ciudadreal",
+  "name": "Ciudad Real",
+  "file": "ciudadreal.json",
+  "bytes": 380642,
+  "gzip": 157472,
+  "streets": 606,
+  "addresses": 126,
+  "portales": {
+   "file": "ciudadreal-portales.json",
+   "bytes": 197667,
+   "addresses": 9081,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "ciudad real"
+  ]
+ },
+ {
+  "id": "cuenca",
+  "name": "Cuenca",
+  "file": "cuenca.json",
+  "bytes": 1617997,
+  "gzip": 658354,
+  "streets": 716,
+  "addresses": 954,
+  "portales": {
+   "file": "cuenca-portales.json",
+   "bytes": 194735,
+   "addresses": 8588,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "cuenca"
+  ]
+ },
+ {
+  "id": "caceres",
+  "name": "Cáceres",
+  "file": "caceres.json",
+  "bytes": 2326046,
+  "gzip": 897397,
+  "streets": 1145,
+  "addresses": 7676,
+  "portales": {
+   "file": "caceres-portales.json",
+   "bytes": 216932,
+   "addresses": 9105,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "caceres"
+  ]
+ },
+ {
+  "id": "cadiz",
+  "name": "Cádiz",
+  "file": "cadiz.json",
+  "bytes": 230987,
+  "gzip": 91340,
+  "streets": 730,
+  "addresses": 1258,
+  "portales": {
+   "file": "cadiz-portales.json",
+   "bytes": 154005,
+   "addresses": 6860,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "cadiz"
+  ]
+ },
+ {
+  "id": "cordoba",
+  "name": "Córdoba",
+  "file": "cordoba.json",
+  "bytes": 1904271,
+  "gzip": 754108,
+  "streets": 2895,
+  "addresses": 5431,
+  "portales": {
+   "file": "cordoba-portales.json",
+   "bytes": 713443,
+   "addresses": 30323,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "cordoba",
+   "córdoba"
+  ]
+ },
+ {
+  "id": "donostia",
+  "name": "Donostia / San Sebastián",
+  "file": "donostia.json",
+  "bytes": 1092515,
+  "gzip": 417055,
+  "streets": 871,
+  "addresses": 9756,
+  "portales": {
+   "file": "donostia-portales.json",
+   "bytes": 114554,
+   "addresses": 4838,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "donostia san sebastian",
+   "san sebastian",
+   "donostia"
+  ]
+ },
+ {
+  "id": "gijon",
+  "name": "Gijón",
+  "file": "gijon.json",
+  "bytes": 1370517,
+  "gzip": 530419,
+  "streets": 2419,
+  "addresses": 8095,
+  "portales": {
+   "file": "gijon-portales.json",
+   "bytes": 479600,
+   "addresses": 19757,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "gijon",
+   "gijón",
+   "xixon",
+   "xixón"
+  ]
+ },
+ {
+  "id": "girona",
+  "name": "Girona",
+  "file": "girona.json",
+  "bytes": 864327,
+  "gzip": 338259,
+  "streets": 973,
+  "addresses": 15729,
+  "portales": {
+   "file": "girona-portales.json",
+   "bytes": 88732,
+   "addresses": 3261,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "girona",
+   "gerona"
+  ]
+ },
+ {
+  "id": "granada",
+  "name": "Granada",
+  "file": "granada.json",
+  "bytes": 1644808,
+  "gzip": 612968,
+  "streets": 2526,
+  "addresses": 19833,
+  "portales": {
+   "file": "granada-portales.json",
+   "bytes": 211272,
+   "addresses": 7576,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "granada"
+  ]
+ },
+ {
+  "id": "guadalajara",
+  "name": "Guadalajara",
+  "file": "guadalajara.json",
+  "bytes": 607124,
+  "gzip": 247681,
+  "streets": 806,
+  "addresses": 886,
+  "portales": {
+   "file": "guadalajara-portales.json",
+   "bytes": 229494,
+   "addresses": 10571,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "guadalajara"
+  ]
+ },
+ {
+  "id": "huelva",
+  "name": "Huelva",
+  "file": "huelva.json",
+  "bytes": 351422,
+  "gzip": 142238,
+  "streets": 1003,
+  "addresses": 303,
+  "portales": {
+   "file": "huelva-portales.json",
+   "bytes": 268174,
+   "addresses": 12304,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "huelva"
+  ]
+ },
+ {
+  "id": "huesca",
+  "name": "Huesca",
+  "file": "huesca.json",
+  "bytes": 588697,
+  "gzip": 233303,
+  "streets": 541,
+  "addresses": 3502,
+  "names": [
+   "huesca",
+   "uesca"
+  ],
+  "portales": {
+   "file": "huesca-portales.json",
+   "bytes": 56077,
+   "addresses": 2294,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  }
+ },
+ {
+  "id": "jaen",
+  "name": "Jaén",
+  "file": "jaen.json",
+  "bytes": 691438,
+  "gzip": 281013,
+  "streets": 1158,
+  "addresses": 1320,
+  "portales": {
+   "file": "jaen-portales.json",
+   "bytes": 294856,
+   "addresses": 13499,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "jaen"
+  ]
+ },
+ {
+  "id": "laspalmas",
+  "name": "Las Palmas de Gran Canaria",
+  "file": "laspalmas.json",
+  "bytes": 1563355,
+  "gzip": 577094,
+  "streets": 2399,
+  "addresses": 20147,
+  "portales": {
+   "file": "laspalmas-portales.json",
+   "bytes": 920608,
+   "addresses": 38990,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "las palmas de gran canaria",
+   "las palmas de g c",
+   "las palmas"
+  ]
+ },
+ {
+  "id": "leon",
+  "name": "León",
+  "file": "leon.json",
+  "bytes": 410091,
+  "gzip": 160825,
+  "streets": 1008,
+  "addresses": 2063,
+  "portales": {
+   "file": "leon-portales.json",
+   "bytes": 252836,
+   "addresses": 11284,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "leon"
+  ]
+ },
+ {
+  "id": "lleida",
+  "name": "Lleida",
+  "file": "lleida.json",
+  "bytes": 1406508,
+  "gzip": 543769,
+  "streets": 1230,
+  "addresses": 13963,
+  "portales": {
+   "file": "lleida-portales.json",
+   "bytes": 212971,
+   "addresses": 8877,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "lleida",
+   "lerida"
+  ]
+ },
+ {
+  "id": "logrono",
+  "name": "Logroño",
+  "file": "logrono.json",
+  "bytes": 597473,
+  "gzip": 234244,
+  "streets": 688,
+  "addresses": 1292,
+  "portales": {
+   "file": "logrono-portales.json",
+   "bytes": 166608,
+   "addresses": 7641,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "logrono"
+  ]
+ },
+ {
+  "id": "lugo",
+  "name": "Lugo",
+  "file": "lugo.json",
+  "bytes": 1257354,
+  "gzip": 500848,
+  "streets": 782,
+  "addresses": 4019,
+  "portales": {
+   "file": "lugo-portales.json",
+   "bytes": 283667,
+   "addresses": 12562,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "lugo"
+  ]
+ },
+ {
+  "id": "madrid",
+  "name": "Madrid",
+  "file": "madrid.json",
+  "bytes": 9721185,
+  "gzip": 3524962,
+  "streets": 9385,
+  "addresses": 97946,
+  "portales": {
+   "file": "madrid-portales.json",
+   "bytes": 2095985,
+   "addresses": 83825,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "madrid"
+  ]
+ },
+ {
+  "id": "melilla",
+  "name": "Melilla",
+  "file": "melilla.json",
+  "bytes": 243614,
+  "gzip": 96667,
+  "streets": 721,
+  "addresses": 65,
+  "portales": {
+   "file": "melilla-portales.json",
+   "bytes": 318879,
+   "addresses": 15012,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "melilla"
+  ]
+ },
+ {
+  "id": "murcia",
+  "name": "Murcia",
+  "file": "murcia.json",
+  "bytes": 3028583,
+  "gzip": 1175525,
+  "streets": 3837,
+  "addresses": 2541,
+  "portales": {
+   "file": "murcia-portales.json",
+   "bytes": 1760980,
+   "addresses": 75737,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "murcia"
+  ]
+ },
+ {
+  "id": "malaga",
+  "name": "Málaga",
+  "file": "malaga.json",
+  "bytes": 5137551,
+  "gzip": 1871350,
+  "streets": 5131,
+  "addresses": 79572,
+  "portales": {
+   "file": "malaga-portales.json",
+   "bytes": 492037,
+   "addresses": 17999,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "malaga",
+   "málaga"
+  ]
+ },
+ {
+  "id": "ourense",
+  "name": "Ourense",
+  "file": "ourense.json",
+  "bytes": 584496,
+  "gzip": 234887,
+  "streets": 1053,
+  "addresses": 681,
+  "portales": {
+   "file": "ourense-portales.json",
+   "bytes": 400381,
+   "addresses": 18151,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "ourense",
+   "orense"
+  ]
+ },
+ {
+  "id": "oviedo",
+  "name": "Oviedo",
+  "file": "oviedo.json",
+  "bytes": 1212651,
+  "gzip": 475628,
+  "streets": 1041,
+  "addresses": 6278,
+  "portales": {
+   "file": "oviedo-portales.json",
+   "bytes": 301530,
+   "addresses": 12811,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "oviedo",
+   "uviéu"
+  ]
+ },
+ {
+  "id": "palencia",
+  "name": "Palencia",
+  "file": "palencia.json",
+  "bytes": 407785,
+  "gzip": 164040,
+  "streets": 600,
+  "addresses": 227,
+  "portales": {
+   "file": "palencia-portales.json",
+   "bytes": 161164,
+   "addresses": 7464,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "palencia"
+  ]
+ },
+ {
+  "id": "palma",
+  "name": "Palma",
+  "file": "palma.json",
+  "bytes": 2628137,
+  "gzip": 972075,
+  "streets": 3054,
+  "addresses": 63710,
+  "names": [
+   "palma de mallorca",
+   "palma"
+  ]
+ },
+ {
+  "id": "pamplona",
+  "name": "Pamplona",
+  "file": "pamplona.json",
+  "bytes": 725240,
+  "gzip": 266285,
+  "streets": 744,
+  "addresses": 6059,
+  "portales": {
+   "file": "pamplona-portales.json",
+   "bytes": 163783,
+   "addresses": 7323,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "pamplona",
+   "iruña",
+   "iruna"
+  ]
+ },
+ {
+  "id": "pontevedra",
+  "name": "Pontevedra",
+  "file": "pontevedra.json",
+  "bytes": 792569,
+  "gzip": 322192,
+  "streets": 554,
+  "addresses": 588,
+  "portales": {
+   "file": "pontevedra-portales.json",
+   "bytes": 301735,
+   "addresses": 13709,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "pontevedra"
+  ]
+ },
+ {
+  "id": "salamanca",
+  "name": "Salamanca",
+  "file": "salamanca.json",
+  "bytes": 1093402,
+  "gzip": 391198,
+  "streets": 1626,
+  "addresses": 16522,
+  "portales": {
+   "file": "salamanca-portales.json",
+   "bytes": 143326,
+   "addresses": 5521,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "salamanca"
+  ]
+ },
+ {
+  "id": "santacruz",
+  "name": "Santa Cruz de Tenerife",
+  "file": "santacruz.json",
+  "bytes": 1330507,
+  "gzip": 522512,
+  "streets": 2140,
+  "addresses": 8156,
+  "portales": {
+   "file": "santacruz-portales.json",
+   "bytes": 531927,
+   "addresses": 23579,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "santa cruz de tenerife",
+   "s c de tenerife",
+   "santa cruz"
+  ]
+ },
+ {
+  "id": "santander",
+  "name": "Santander",
+  "file": "santander.json",
+  "bytes": 1110368,
+  "gzip": 404631,
+  "streets": 979,
+  "addresses": 15615,
+  "portales": {
+   "file": "santander-portales.json",
+   "bytes": 51545,
+   "addresses": 2076,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "santander"
+  ]
+ },
+ {
+  "id": "santiago",
+  "name": "Santiago de Compostela",
+  "file": "santiago.json",
+  "bytes": 1335313,
+  "gzip": 517812,
+  "streets": 1263,
+  "addresses": 8834,
+  "portales": {
+   "file": "santiago-portales.json",
+   "bytes": 287056,
+   "addresses": 12447,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "santiago de compostela",
+   "santiago"
+  ]
+ },
+ {
+  "id": "segovia",
+  "name": "Segovia",
+  "file": "segovia.json",
+  "bytes": 696989,
+  "gzip": 274125,
+  "streets": 955,
+  "addresses": 804,
+  "portales": {
+   "file": "segovia-portales.json",
+   "bytes": 148240,
+   "addresses": 6613,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "segovia"
+  ]
+ },
+ {
+  "id": "sevilla",
+  "name": "Sevilla",
+  "file": "sevilla.json",
+  "bytes": 1679036,
+  "gzip": 630855,
+  "streets": 4542,
+  "addresses": 12965,
+  "portales": {
+   "file": "sevilla-portales.json",
+   "bytes": 1194969,
+   "addresses": 52042,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "sevilla",
+   "seville"
+  ]
+ },
+ {
+  "id": "soria",
+  "name": "Soria",
+  "file": "soria.json",
+  "bytes": 584280,
+  "gzip": 240571,
+  "streets": 534,
+  "addresses": 1249,
+  "portales": {
+   "file": "soria-portales.json",
+   "bytes": 86014,
+   "addresses": 3849,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "soria"
+  ]
+ },
+ {
+  "id": "tarragona",
+  "name": "Tarragona",
+  "file": "tarragona.json",
+  "bytes": 572719,
+  "gzip": 226646,
+  "streets": 843,
+  "addresses": 1930,
+  "portales": {
+   "file": "tarragona-portales.json",
+   "bytes": 348742,
+   "addresses": 16194,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "tarragona"
+  ]
+ },
+ {
+  "id": "teruel",
+  "name": "Teruel",
+  "file": "teruel.json",
+  "bytes": 855956,
+  "gzip": 347407,
+  "streets": 594,
+  "addresses": 698,
+  "portales": {
+   "file": "teruel-portales.json",
+   "bytes": 146429,
+   "addresses": 6707,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "teruel"
+  ]
+ },
+ {
+  "id": "toledo",
+  "name": "Toledo",
+  "file": "toledo.json",
+  "bytes": 836068,
+  "gzip": 329255,
+  "streets": 1141,
+  "addresses": 1782,
+  "portales": {
+   "file": "toledo-portales.json",
+   "bytes": 198055,
+   "addresses": 8576,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "toledo"
+  ]
+ },
+ {
+  "id": "valladolid",
+  "name": "Valladolid",
+  "file": "valladolid.json",
+  "bytes": 1594235,
+  "gzip": 594575,
+  "streets": 1838,
+  "addresses": 26983,
+  "portales": {
+   "file": "valladolid-portales.json",
+   "bytes": 101957,
+   "addresses": 2820,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "valladolid"
+  ]
+ },
+ {
+  "id": "valencia",
+  "name": "València",
+  "file": "valencia.json",
+  "bytes": 2276182,
+  "gzip": 828489,
+  "streets": 3287,
+  "addresses": 24841,
+  "portales": {
+   "file": "valencia-portales.json",
+   "bytes": 621010,
+   "addresses": 25049,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "valencia",
+   "valència"
+  ]
+ },
+ {
+  "id": "vigo",
+  "name": "Vigo",
+  "file": "vigo.json",
+  "bytes": 1446899,
+  "gzip": 548815,
+  "streets": 1676,
+  "addresses": 2874,
+  "portales": {
+   "file": "vigo-portales.json",
+   "bytes": 843283,
+   "addresses": 37922,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "vigo"
+  ]
+ },
+ {
+  "id": "vitoria",
+  "name": "Vitoria-Gasteiz",
+  "file": "vitoria.json",
+  "bytes": 1972568,
+  "gzip": 746325,
+  "streets": 1072,
+  "addresses": 14293,
+  "portales": {
+   "file": "vitoria-portales.json",
+   "bytes": 46618,
+   "addresses": 1293,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "vitoria gasteiz",
+   "vitoria",
+   "gasteiz"
+  ]
+ },
+ {
+  "id": "zamora",
+  "name": "Zamora",
+  "file": "zamora.json",
+  "bytes": 645992,
+  "gzip": 255187,
+  "streets": 732,
+  "addresses": 4739,
+  "portales": {
+   "file": "zamora-portales.json",
+   "bytes": 131387,
+   "addresses": 5798,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "zamora"
+  ]
+ },
+ {
+  "id": "zaragoza",
+  "name": "Zaragoza",
+  "file": "zaragoza.json",
+  "bytes": 2800555,
+  "gzip": 1088033,
+  "streets": 3256,
+  "addresses": 0,
+  "portales": {
+   "file": "zaragoza-portales.json",
+   "bytes": 1042976,
+   "addresses": 44904,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "zaragoza",
+   "saragossa"
+  ]
+ },
+ {
+  "id": "avila",
+  "name": "Ávila",
+  "file": "avila.json",
+  "bytes": 654271,
+  "gzip": 262332,
+  "streets": 824,
+  "addresses": 7579,
+  "portales": {
+   "file": "avila-portales.json",
+   "bytes": 65295,
+   "addresses": 2435,
+   "source": "CartoCiudad, IGN/CNIG (CC BY 4.0)"
+  },
+  "names": [
+   "avila"
+  ]
+ }
+]
